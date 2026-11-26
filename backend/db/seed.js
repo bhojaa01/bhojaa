@@ -10,11 +10,15 @@ let done = false;
 function seedCatalog() {
   catalog.forEach((row) => {
     let cat = Category.findBySlug(row.slug);
-    if (!cat) cat = Category.create({ name: row.name, slug: row.slug, image: row.image, diet: row.diet || "all" });
+    if (!cat) cat = Category.create({ name: row.name, slug: row.slug, names: row.names, image: row.image, diet: row.diet || "all" });
     else {
       let ch = false;
       if (!cat.image && row.image) { cat.image = row.image; ch = true; }
       if (row.diet && cat.diet !== row.diet) { cat.diet = row.diet; ch = true; }
+      // Fill in missing translations only, so names edited in admin are kept.
+      Object.entries(row.names || {}).forEach(([l, v]) => {
+        if (!cat.names || !cat.names[l]) { cat.names = { ...(cat.names || {}), [l]: v }; ch = true; }
+      });
       if (ch) Category.save(cat);
     }
     (row.foods || []).forEach((name) => {

@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body data-page="give">
-  <div class="wrap" style="max-width:640px">
+  <div class="wrap">
     <div class="top">
       <div class="logo"><img class="brand" src="logo.svg" alt=""> Bhojaa</div>
       <nav class="nav">
@@ -19,34 +19,31 @@
         <a href="mine.html">Mine</a>
       </nav>
     </div>
+    <div class="page-head">
+      <h1 class="page-title">Give extra food</h1>
+      <p class="page-sub" id="give-sub">Post a listing in a minute. Neighbors nearby can request a free pickup.</p>
+    </div>
     <div id="give-list">
-    <section class="give-hero">
-      <div class="give-hero-text">
-        <span class="give-kicker">Share what's left over</span>
-        <h1 class="page-title">Give extra food</h1>
-        <p>Post a listing in a minute. Neighbors nearby can request a free pickup.</p>
-        <button class="btn" type="button" id="open-give">+ Give food</button>
-      </div>
+    <div class="give-bar">
+      <button class="btn" type="button" id="open-give">+ Give food</button>
       <div class="give-stats">
         <div><b id="stat-live">0</b><span>Live listings</span></div>
         <div><b id="stat-wait">0</b><span>Pickup requests</span></div>
       </div>
-    </section>
+    </div>
     <label class="give-search" for="q">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search your posted food">
     </label>
-    <div class="give-head"><h2>Posted extra food</h2><span class="count" id="posted-count">0</span></div>
+    <h2 class="section-title">Posted extra food <span class="count" id="posted-count">0</span></h2>
     <div class="food-list" id="posted"></div>
-    <div class="give-head hide" id="needs-head"><h2>Neighbors who need food</h2><span class="count" id="needs-count">0</span></div>
+    <h2 class="section-title hide" id="needs-head">Neighbors who need food <span class="count" id="needs-count">0</span></h2>
     <div id="needs" class="stack"></div>
     </div>
     <div id="give-box" class="hide">
-    <h2 class="give-form-title">Give food</h2>
-    <p class="muted give-form-sub">Tell neighbors what you have and when they can pick it up.</p>
     <div class="card form-card" id="give-form"><div class="pad">
       <label>Diet</label>
-      <select id="diet"><option>Veg</option><option>Non-veg</option><option>All</option></select>
+      <select id="diet"><option value="Veg">Veg</option><option value="Non-veg">Non-veg</option><option value="All">All</option></select>
       <label>Food category</label>
       <select id="category"></select>
       <label>Servings</label>
@@ -63,9 +60,9 @@
       </div>
       <label>Pickup address</label>
       <input id="address" placeholder="12, 4th Cross, Koramangala">
+      <p class="muted">Free pickup only. Near-expiry food is shown only within 1–2 km.</p>
       <label>Note / allergens</label>
       <textarea id="note" rows="3" placeholder="Contains dairy. Packed at 2pm."></textarea>
-      <p class="muted">Free pickup only. Near-expiry food is shown only within 1–2 km.</p>
       <p id="msg" class="ok"></p>
       <p class="row" style="margin-top:8px">
         <button class="btn" type="button" id="save">Publish listing</button>
@@ -74,6 +71,7 @@
     </div></div>
     </div>
   </div>
+  <script src="i18n.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

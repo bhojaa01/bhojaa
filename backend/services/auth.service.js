@@ -107,6 +107,8 @@ async function profile(user) {
     country: user.country || "",
     role: user.role,
     roles: Array.isArray(user.roles) ? user.roles : [],
+    // Empty until the person picks a language, so the app can tell "never chosen" from English.
+    lang: config.langs.includes(user.lang) ? user.lang : "",
     lat: p.lat,
     lng: p.lng
   };
@@ -134,6 +136,7 @@ async function updateProfile(user, body) {
     if (!name) throw Object.assign(new Error("Name required"), { status: 400 });
     user.profile.name = name;
   }
+  if (body.lang != null && config.langs.includes(String(body.lang))) user.lang = String(body.lang);
   let token;
   if (body.role === "seeker" || body.role === "giver") {
     user.role = body.role;

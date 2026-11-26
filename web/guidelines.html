@@ -9,20 +9,36 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body>
-  <div class="wrap doc" style="max-width:720px">
-    <p class="back"><a href="index.html">← Home</a></p>
-    <h1 class="page-title">Community guidelines &amp; safety</h1>
-    <p class="muted">Bhojaa is for neighbors sharing extra food. Pickup only. Free.</p>
+  <div class="wrap doc">
+    <div class="top">
+      <a class="logo" href="index.html"><img class="brand" src="logo.svg" alt=""> Bhojaa</a>
+      <div class="top-actions">
+        <button id="lang"></button>
+        <a class="ghost" href="login.html">Log in</a>
+      </div>
+    </div>
+    <div class="page-head">
+      <h1 class="page-title">Community guidelines &amp; safety</h1>
+      <p class="page-sub">Bhojaa is for neighbors sharing extra food. Pickup only. Free.</p>
+    </div>
     <div class="card"><div class="pad">
-      <h3>Be kind and honest</h3>
+      <h2>Be kind and honest</h2>
       <p class="muted">Describe what’s in the food, including allergens. Don’t list anything unsafe or expired beyond what you’d eat yourself.</p>
-      <h3>Pickup, not delivery</h3>
+      <h2>Pickup, not delivery</h2>
       <p class="muted">The collector comes to you. Share the house number only after you accept. Meet at the gate if you prefer.</p>
-      <h3>No payment</h3>
+      <h2>No payment</h2>
       <p class="muted">Don’t charge. Don’t sell. This is leftover food, not a store.</p>
-      <h3>Safety</h3>
+      <h2>Safety</h2>
       <p class="muted">If something feels wrong, decline. Report a problem from the app or email hello@bhojaa.app.</p>
     </div></div>
   </div>
+  <script src="i18n.js"></script>
+  <script>
+    trPicker(document.getElementById("lang"), (code) => {
+      trSetLang(code);
+      try { sessionStorage.setItem("sp_lang_pick", "1"); } catch {}
+      location.reload();
+    });
+  </script>
 </body>
 </html>

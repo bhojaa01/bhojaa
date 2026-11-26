@@ -9,11 +9,19 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body>
-  <div class="wrap doc" style="max-width:720px">
-    <p class="back"><a href="index.html">← Home</a></p>
-    <h1 class="page-title">Privacy</h1>
+  <div class="wrap doc">
+    <div class="top">
+      <a class="logo" href="index.html"><img class="brand" src="logo.svg" alt=""> Bhojaa</a>
+      <div class="top-actions">
+        <button id="lang"></button>
+        <a class="ghost" href="login.html">Log in</a>
+      </div>
+    </div>
+    <div class="page-head">
+      <h1 class="page-title">Privacy</h1>
+      <p class="page-sub">Bhojaa helps neighbors share extra food. This page explains what we collect, why, and how to delete it. Last updated 30 October 2026.</p>
+    </div>
     <div class="card"><div class="pad">
-      <p class="muted">Bhojaa helps neighbors share extra food. This page explains what we collect, why, and how to delete it. Last updated 30 October 2026.</p>
 
       <h2>What we collect</h2>
       <ul class="muted">
@@ -37,5 +45,13 @@
       <p class="muted">Questions: <a href="mailto:bhojaa01@gmail.com">bhojaa01@gmail.com</a></p>
     </div></div>
   </div>
+  <script src="i18n.js"></script>
+  <script>
+    trPicker(document.getElementById("lang"), (code) => {
+      trSetLang(code);
+      try { sessionStorage.setItem("sp_lang_pick", "1"); } catch {}
+      location.reload();
+    });
+  </script>
 </body>
 </html>

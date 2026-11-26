@@ -3,6 +3,7 @@ const config = require("../config");
 const { User, Listing, NeedRequest, Order, Review, Report, Category, Otp, Token, Admin, Partner } = require("../models");
 const geo = require("./geo.service");
 const support = require("./support.service");
+const { namesOf } = require("../utils/lang");
 
 function slugOf(name) {
   return String(name || "").toLowerCase().trim().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -111,9 +112,27 @@ function addCategory(body) {
   const row = Category.create({
     name,
     slug,
+    names: namesOf(body.names),
     diet: dietOf(body.diet),
     image: String(body.image || "").trim() || config.foodImage
   });
+  return { ok: true, id: row._id };
+}
+
+// The slug stays fixed so existing listings keep pointing at this category.
+function updateCategory(id, body) {
+  const row = Category.findById(id);
+  if (!row) throw Object.assign(new Error("Category not found"), { status: 404 });
+  const name = String(body.name || "").trim();
+  if (name.length < 2) throw Object.assign(new Error("Name must be at least 2 characters"), { status: 400 });
+  const key = name.toLowerCase();
+  const dup = Category.all().find((c) => String(c._id) !== String(row._id) && String(c.name || "").trim().toLowerCase() === key);
+  if (dup) throw Object.assign(new Error("Category already exists"), { status: 400 });
+  row.name = name;
+  row.names = namesOf(body.names);
+  row.diet = dietOf(body.diet);
+  row.image = String(body.image || "").trim() || row.image || config.foodImage;
+  Category.save(row);
   return { ok: true, id: row._id };
 }
 
@@ -218,4 +237,4 @@ function removePartner(id) {
   return { ok: true };
 }
 
-module.exports = { data, addCategory, removeCategory, addPartner, updatePartner, togglePartner, removePartner };
+module.exports = { data, addCategory, updateCategory, removeCategory, addPartner, updatePartner, togglePartner, removePartner };

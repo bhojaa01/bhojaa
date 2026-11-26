@@ -15,13 +15,20 @@
   <div class="wrap">
     <div class="top">
       <div class="logo"><img class="brand" src="logo.svg" alt="Bhojaa"> Bhojaa</div>
-      <a class="ghost" href="login.html">Login</a>
+      <div class="top-actions">
+        <button id="lang"></button>
+        <a class="ghost" href="login.html">Log in</a>
+      </div>
     </div>
     <section class="hero">
       <div class="hero-copy">
         <p class="hero-city" id="home-city">Now across India</p>
         <h1 id="home-headline">Extra food should feed someone nearby.</h1>
         <p class="muted" id="home-tagline">Share leftover tiffin, fruit or a meal. Pickup only. Free.</p>
+        <div class="hero-cta">
+          <a class="btn" id="cta-need" href="login.html?want=seeker">I need food</a>
+          <a class="ghost" id="cta-give" href="login.html?want=giver">I have extra food</a>
+        </div>
         <p class="proof" id="home-proof">Active across India. Pickup only.</p>
       </div>
       <div class="phone" aria-hidden="true">
@@ -80,6 +87,21 @@
       </p>
     </div>
   </footer>
+  <script src="i18n.js"></script>
+  <script>
+    // Language switch and the two start buttons. Logged-in people go straight to choosing a mode.
+    (function () {
+      trPicker(document.getElementById("lang"), (code) => {
+        trSetLang(code);
+        try { sessionStorage.setItem("sp_lang_pick", "1"); } catch {}
+        location.reload();
+      });
+      if (localStorage.getItem("sp_token")) {
+        document.getElementById("cta-need").href = "role.html";
+        document.getElementById("cta-give").href = "role.html";
+      }
+    })();
+  </script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
   <script>
     const API = location.hostname === "localhost" || location.hostname === "127.0.0.1"
@@ -136,7 +158,7 @@
       placeOf()
     ]).then(([d, where]) => {
       if (!d || !d.headline) return;
-      const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.textContent = v; };
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.textContent = tr(v); };
       set("home-city", d.city);
       set("home-headline", d.headline);
       set("home-tagline", d.tagline);
@@ -164,19 +186,15 @@
       });
       const img = document.getElementById("home-banner");
       if (img && d.banner) img.src = d.banner;
+      // The meal count covers all of India, so it is never labelled with the visitor's city.
+      const n = d.stats && Number(d.stats.meals);
       if (where) {
-        set("home-city", "Now in " + where);
-        const n = d.stats && Number(d.stats.meals);
-        set("home-proof", n > 0
-          ? n + " meal" + (n === 1 ? "" : "s") + " collected in " + where + "."
-          : "Active in " + where + ". Pickup only.");
+        set("home-city", tr("Now in {city}", { city: where }));
+        set("home-proof", tr("Active in {city}. Pickup only.", { city: where }));
         const foot = document.getElementById("home-footer");
-        if (foot && d.footer) foot.textContent = String(d.footer).replace(/Bengaluru/g, where);
-      } else {
-        const n = d.stats && Number(d.stats.meals);
-        const proof = document.getElementById("home-proof");
-        if (proof && n > 0) proof.textContent = n + " meal" + (n === 1 ? "" : "s") + " collected nearby.";
+        if (foot && d.footer) foot.textContent = tr(String(d.footer).replace(/Bengaluru/g, where));
       }
+      if (n > 0) set("home-proof", tr(n === 1 ? "{n} meal shared on Bhojaa so far." : "{n} meals shared on Bhojaa so far.", { n }));
     });
   </script>
   <script>

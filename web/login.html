@@ -9,11 +9,14 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body data-page="login">
-  <div class="wrap" style="max-width:460px">
-    <p class="back"><a href="index.html">← Home</a></p>
-    <div class="logo"><img class="brand" src="logo.svg" alt="Bhojaa"> Bhojaa</div>
-    <h1>Log in to Bhojaa</h1>
-    <p class="muted">In India? Log in with your mobile number. Anywhere else, continue with Google.</p>
+  <div class="wrap entry">
+    <div class="lang-row"><a class="back-link" href="index.html">← Home</a><button data-lang-pick></button></div>
+    <div class="entry-head">
+      <img class="brand" src="logo.svg" alt="">
+      <span class="entry-name">Bhojaa</span>
+      <h1>Log in to Bhojaa</h1>
+      <p>In India? Log in with your mobile number. Anywhere else, continue with Google.</p>
+    </div>
     <div class="card"><div class="pad">
       <label for="phone">Indian mobile number</label>
       <div class="phone-field">
@@ -28,7 +31,7 @@
       </div>
       <p id="msg" class="muted"></p>
       <p class="row">
-        <button class="btn" type="button" id="go">Send OTP</button>
+        <button class="btn btn-block" type="button" id="go">Send OTP</button>
       </p>
       <div id="google-box" class="hide">
         <div class="or-line"><span>or</span></div>
@@ -38,6 +41,7 @@
       </div>
     </div></div>
   </div>
+  <script src="i18n.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

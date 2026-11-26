@@ -1,9 +1,16 @@
 const config = require("../config");
 const { Listing, Order, Category, User } = require("../models");
 const geo = require("./geo.service");
+const { langOf, named } = require("../utils/lang");
 
 function catRow(item) {
   return (item.categoryId && Category.findById(item.categoryId)) || Category.findBySlug(item.category) || null;
+}
+
+// Listings are titled with their category's English name; show it in the viewer's language.
+function nameOf(item, who, cat) {
+  cat = cat === undefined ? catRow(item) : cat;
+  return cat && item.name === cat.name ? named(cat, langOf(who)) : item.name;
 }
 
 function nearHere(item, here) {
@@ -23,8 +30,8 @@ function view(item, who, now, here) {
   const cat = catRow(item);
   return {
     id: item._id,
-    name: item.name,
-    category: cat ? cat.name : item.category,
+    name: nameOf(item, who, cat),
+    category: cat ? named(cat, langOf(who)) : item.category,
     diet: item.diet,
     servings: item.servings,
     note: item.note,
@@ -169,4 +176,4 @@ function inactive(who, id) {
   return { ok: true };
 }
 
-module.exports = { view, nearby, create, get, request, remove, inactive };
+module.exports = { view, nameOf, nearby, create, get, request, remove, inactive };

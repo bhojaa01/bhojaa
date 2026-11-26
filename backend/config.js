@@ -16,6 +16,8 @@ module.exports = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   adminUser: process.env.ADMIN_USER || "admin",
   adminPass: process.env.ADMIN_PASS || "1234",
+  // First entry is the default. Must match TR_LANGS in web/i18n.js.
+  langs: ["en", "hi", "kn", "ta", "te", "ml"],
   defaultLocation: { lat: 12.9352, lng: 77.6245 },
   foodImage: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80",
   webDir: path.join(__dirname, "../web"),

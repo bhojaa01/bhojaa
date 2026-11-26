@@ -4,6 +4,7 @@ function create(data) {
   return db.categories.insertOne({
     name: data.name,
     slug: String(data.slug || "").toLowerCase(),
+    names: data.names || {},
     image: data.image || "",
     diet: data.diet || "all",
     createdAt: new Date()

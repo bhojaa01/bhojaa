@@ -9,10 +9,14 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body data-page="role">
-  <div class="wrap role-page">
-    <div class="logo role-brand"><img class="brand" src="logo.svg" alt=""><span>Bhojaa</span></div>
-    <h1>What do you want to do now?</h1>
-    <p class="muted">Extra food next door. Pick one. You can switch later.</p>
+  <div class="wrap entry role-page">
+    <div class="lang-row lang-row-end"><button data-lang-pick></button></div>
+    <div class="entry-head">
+      <img class="brand" src="logo.svg" alt="">
+      <span class="entry-name">Bhojaa</span>
+      <h1>What do you want to do now?</h1>
+      <p>Extra food next door. Pick one. You can switch later.</p>
+    </div>
     <div class="choice">
       <div class="card role-card">
         <div class="role-body">
@@ -29,7 +33,7 @@
             <p class="muted">See leftover meals within 1–2 km. Request pickup. Collect from the neighbor.</p>
           </div>
         </div>
-        <button class="btn btn-forest" type="button" id="need">Find food nearby</button>
+        <button class="btn btn-block" type="button" id="need">Find food nearby</button>
       </div>
       <div class="card role-card">
         <div class="role-body">
@@ -48,7 +52,7 @@
             <p class="muted">Post the dish, servings, and until when. A neighbor requests. They collect. Keep it free.</p>
           </div>
         </div>
-        <button class="btn" type="button" id="give">Give extra food</button>
+        <button class="btn btn-block" type="button" id="give">Give extra food</button>
       </div>
     </div>
     <p id="msg" class="err"></p>
@@ -64,6 +68,7 @@
       </button>
     </div>
   </div>
+  <script src="i18n.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

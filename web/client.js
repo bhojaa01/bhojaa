@@ -28,6 +28,11 @@ const SP = {
     const u = { ...(user || {}) };
     delete u.token;
     localStorage.setItem("sp_user", JSON.stringify(this.mergePlace(u, place)));
+    // The account's saved language wins, so a change made on another device shows up here too.
+    if (u.lang && u.lang !== trLang() && !this.keepLang) {
+      trSetLang(u.lang);
+      location.reload();
+    }
   },
   clearSession() {
     localStorage.removeItem("sp_token");
@@ -115,16 +120,16 @@ const SP = {
     if (res.status === 401 && !opts.allow401) {
       this.clearSession();
       location.href = "login.html";
-      throw new Error("Login required");
+      throw new Error(tr("Login required"));
     }
-    if (!res.ok) throw new Error(data.error || "Request failed");
+    if (!res.ok) throw new Error(data.error || tr("Request failed"));
     return data;
   },
   qs(name) { return new URLSearchParams(location.search).get(name); },
   left(min) {
-    if (min <= 0) return "Expired";
-    if (min < 60) return min + " min left";
-    return Math.round(min / 60) + " hr left";
+    if (min <= 0) return tr("Expired");
+    if (min < 60) return tr("{n} min left", { n: min });
+    return tr("{n} hr left", { n: Math.round(min / 60) });
   },
   when(t) {
     if (t == null || t === "") return "—";
@@ -134,16 +139,21 @@ const SP = {
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     let h = d.getHours();
     const min = String(d.getMinutes()).padStart(2, "0");
-    const ap = h >= 12 ? "PM" : "AM";
+    const ap = tr(h >= 12 ? "PM" : "AM");
     h = h % 12 || 12;
     return dd + "-" + mm + "-" + d.getFullYear() + " " + String(h).padStart(2, "0") + ":" + min + ap;
   },
+  // New accounts are saved as "Neighbor" until people set a name.
+  person(name) {
+    return !name || name === "Neighbor" ? tr("Neighbor") : name;
+  },
   who(name, phone) {
-    const n = name || "Neighbor";
+    const n = SP.person(name);
     return phone ? n + " · " + phone : n;
   },
   statusLabel(s) {
-    return ({ requested: "Waiting", accepted: "Accepted", collected: "Collected", declined: "Declined", open: "Open", reserved: "Reserved", done: "Done", matched: "Matched", expired: "Expired" })[s] || s;
+    const label = ({ requested: "Waiting", accepted: "Accepted", collected: "Collected", declined: "Declined", open: "Open", reserved: "Reserved", done: "Done", matched: "Matched", expired: "Expired" })[s];
+    return label ? tr(label) : s;
   }
 };
 
@@ -163,7 +173,7 @@ function takeMore(rows, n) {
 }
 function moreBar(key, shown, total) {
   if (!total || shown >= total) return "";
-  return `<p class="muted pager-meta" data-more="${key}">${shown} of ${total}</p>`;
+  return `<p class="muted pager-meta" data-more="${key}">${tr("{shown} of {total}", { shown, total })}</p>`;
 }
 function watchMore(root, onMore) {
   (root.querySelectorAll("[data-more]") || []).forEach((el) => {
@@ -185,7 +195,7 @@ function bindWhenPicker(rootId, hiddenId, btnId) {
   const pop = root.querySelector(".when-pop");
   const cal = root.querySelector(".when-cal");
   const times = root.querySelector(".when-times");
-  const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const names = ["January","February","March","April","May","June","July","August","September","October","November","December"].map((m) => tr(m));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const tom = new Date(today);
@@ -197,8 +207,8 @@ function bindWhenPicker(rootId, hiddenId, btnId) {
   else if (selected.getMinutes() > 0) selected.setMinutes(30);
   function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
   function label() {
-    const t = selected.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const d = sameDay(selected, today) ? "Today" : sameDay(selected, tom) ? "Tomorrow" : selected.toLocaleDateString();
+    const t = selected.toLocaleTimeString(trLocale(), { hour: "numeric", minute: "2-digit" });
+    const d = sameDay(selected, today) ? tr("Today") : sameDay(selected, tom) ? tr("Tomorrow") : selected.toLocaleDateString(trLocale());
     return d + ", " + t;
   }
   function apply() {
@@ -219,7 +229,7 @@ function bindWhenPicker(rootId, hiddenId, btnId) {
       const on = sameDay(dt, selected) ? " on" : "";
       days += `<button type="button" data-day="${d}" class="${on}" ${ok ? "" : "disabled"}>${d}</button>`;
     }
-    cal.innerHTML = `<h4><button type="button" class="when-nav" id="prev-m" ${thisMonth ? "disabled" : ""}>‹</button>${names[m]} ${y}<button type="button" class="when-nav" id="next-m">›</button></h4><div class="when-week"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div><div class="when-days">${days}</div>`;
+    cal.innerHTML = `<h4><button type="button" class="when-nav" id="prev-m" ${thisMonth ? "disabled" : ""}>‹</button>${names[m]} ${y}<button type="button" class="when-nav" id="next-m">›</button></h4><div class="when-week">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => `<span>${tr(w)}</span>`).join("")}</div><div class="when-days">${days}</div>`;
     const prev = cal.querySelector("#prev-m");
     const next = cal.querySelector("#next-m");
     if (prev) prev.onclick = (e) => { e.stopPropagation(); view.setMonth(view.getMonth() - 1); draw(); };
@@ -245,7 +255,7 @@ function bindWhenPicker(rootId, hiddenId, btnId) {
         slot.setHours(h, min, 0, 0);
         const past = slot.getTime() <= Date.now();
         const on = slot.getHours() === selected.getHours() && slot.getMinutes() === selected.getMinutes() && !past;
-        const txt = slot.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        const txt = slot.toLocaleTimeString(trLocale(), { hour: "numeric", minute: "2-digit" });
         slots += `<button type="button" data-h="${h}" data-m="${min}" class="${on ? "on" : ""}" ${past ? "disabled" : ""}>${txt}</button>`;
       }
     }
@@ -262,23 +272,28 @@ function bindWhenPicker(rootId, hiddenId, btnId) {
     const focus = times.querySelector("button.on") || times.querySelector("button:not([disabled])");
     if (focus) times.scrollTop = Math.max(0, focus.offsetTop - 24);
   }
+  // The page behind an open picker is dimmed so it reads as a popup.
+  function show(on) {
+    pop.classList.toggle("hide", !on);
+    document.body.classList.toggle("picking", on);
+  }
   apply();
   const applyBtn = root.querySelector(".when-apply");
   if (applyBtn) applyBtn.onclick = (e) => {
     e.preventDefault();
     e.stopPropagation();
     apply();
-    pop.classList.add("hide");
+    show(false);
   };
   btn.onclick = (e) => {
     e.stopPropagation();
     if (pop.classList.contains("hide")) {
-      pop.classList.remove("hide");
+      show(true);
       draw();
-    } else pop.classList.add("hide");
+    } else show(false);
   };
   document.addEventListener("click", (e) => {
-    if (!root.contains(e.target)) pop.classList.add("hide");
+    if (!root.contains(e.target) && !pop.classList.contains("hide")) show(false);
   });
 }
 
@@ -305,17 +320,17 @@ function paintNav() {
     const chip = document.createElement("a");
     chip.className = "badge mode";
     chip.href = "role.html";
-    chip.textContent = r === "giver" ? "Give" : r === "seeker" ? "Need" : "";
+    chip.textContent = r === "giver" ? tr("Give") : r === "seeker" ? tr("Need") : "";
     if (chip.textContent) logo.appendChild(chip);
   } else if (logo) {
     const chip = logo.querySelector(".mode");
-    if (chip) chip.textContent = r === "giver" ? "Give" : r === "seeker" ? "Need" : "";
+    if (chip) chip.textContent = r === "giver" ? tr("Give") : r === "seeker" ? tr("Need") : "";
   }
   if (!nav) return;
   if (r === "giver") {
-    nav.innerHTML = `<a class="${page === "give" ? "on" : ""}" href="provider.html">Give</a><a class="${page === "mine" || page === "listing" || page === "order" ? "on" : ""}" href="mine.html">Mine</a><a class="${page === "profile" ? "on" : ""}" href="profile.html">Account</a><a class="${page === "help" ? "on" : ""}" href="help.html">Help</a>`;
+    nav.innerHTML = `<a class="${page === "give" ? "on" : ""}" href="provider.html">${tr("Give")}</a><a class="${page === "mine" || page === "listing" || page === "order" ? "on" : ""}" href="mine.html">${tr("Mine")}</a><a class="${page === "profile" ? "on" : ""}" href="profile.html">${tr("Account")}</a><a class="${page === "help" ? "on" : ""}" href="help.html">${tr("Help")}</a>`;
   } else {
-    nav.innerHTML = `<a class="${page === "nearby" || page === "listing" ? "on" : ""}" href="app.html">Nearby</a><a class="${page === "need" ? "on" : ""}" href="need.html">Need</a><a class="${page === "mine" || page === "order" ? "on" : ""}" href="mine.html">Mine</a><a class="${page === "profile" ? "on" : ""}" href="profile.html">Account</a><a class="${page === "help" ? "on" : ""}" href="help.html">Help</a>`;
+    nav.innerHTML = `<a class="${page === "nearby" || page === "listing" ? "on" : ""}" href="app.html">${tr("Nearby")}</a><a class="${page === "need" ? "on" : ""}" href="need.html">${tr("Need")}</a><a class="${page === "mine" || page === "order" ? "on" : ""}" href="mine.html">${tr("Mine")}</a><a class="${page === "profile" ? "on" : ""}" href="profile.html">${tr("Account")}</a><a class="${page === "help" ? "on" : ""}" href="help.html">${tr("Help")}</a>`;
   }
 }
 
@@ -353,7 +368,7 @@ async function pageLogin() {
   function countdown(sec) {
     resend.classList.add("hide");
     let left = sec;
-    timer.textContent = "Resend OTP in " + left + "s";
+    timer.textContent = tr("Resend OTP in {n}s", { n: left });
     clearInterval(tick);
     tick = setInterval(() => {
       left -= 1;
@@ -361,15 +376,15 @@ async function pageLogin() {
         clearInterval(tick);
         timer.textContent = "";
         resend.classList.remove("hide");
-      } else timer.textContent = "Resend OTP in " + left + "s";
+      } else timer.textContent = tr("Resend OTP in {n}s", { n: left });
     }, 1000);
   }
   function phoneError(v) {
     const abroad = document.getElementById("google-box") && !document.getElementById("google-box").classList.contains("hide")
-      ? " Outside India? Continue with Google below." : "";
-    if (v && !/^[6-9]/.test(v)) return "Indian mobile numbers start with 6, 7, 8 or 9." + abroad;
-    if (v.length !== 10) return "Enter a 10-digit Indian mobile number." + abroad;
-    if (/^(\d)\1{9}$/.test(v)) return "That doesn’t look like a real mobile number. Check it and try again.";
+      ? " " + tr("Outside India? Continue with Google below.") : "";
+    if (v && !/^[6-9]/.test(v)) return tr("Indian mobile numbers start with 6, 7, 8 or 9.") + abroad;
+    if (v.length !== 10) return tr("Enter a 10-digit Indian mobile number.") + abroad;
+    if (/^(\d)\1{9}$/.test(v)) return tr("That doesn’t look like a real mobile number. Check it and try again.");
     return "";
   }
   function showPhoneError(text) {
@@ -390,7 +405,7 @@ async function pageLogin() {
       const data = await SP.api("/api/otp", { body: { phone: phone.value }, allow401: true });
       msg.textContent = data.message;
       box.classList.remove("hide");
-      go.textContent = "Verify";
+      go.textContent = tr("Verify");
       step = "otp";
       otp.value = "";
       otp.focus();
@@ -412,7 +427,7 @@ async function pageLogin() {
     if (step === "otp") {
       step = "phone";
       box.classList.add("hide");
-      go.textContent = "Send OTP";
+      go.textContent = tr("Send OTP");
       msg.textContent = "";
       clearInterval(tick);
       timer.textContent = "";
@@ -427,7 +442,7 @@ async function pageLogin() {
     if (step === "phone") return requestOtp();
     if (otp.value.length !== 4) {
       msg.className = "err";
-      msg.textContent = "Enter the 4-digit OTP";
+      msg.textContent = tr("Enter the 4-digit OTP");
       return;
     }
     msg.className = "muted";
@@ -441,14 +456,79 @@ async function pageLogin() {
 }
 
 async function afterLogin(data) {
+  let picked = false;
+  try { picked = sessionStorage.getItem("sp_lang_pick") === "1"; } catch {}
   try { sessionStorage.clear(); } catch {}
+  SP.keepLang = true;
   SP.setSession(data.token, data.user);
+  await syncLang(data.user, picked);
+  SP.keepLang = false;
   const want = SP.qs("want");
   if (want === "seeker" || want === "giver") {
     await pickRole(want);
     return;
   }
   location.href = "role.html";
+}
+
+// At login the account's saved language is used, unless the person just picked one on the
+// login screen or the account has none yet; then this device's language is saved to the account.
+async function syncLang(user, picked) {
+  const saved = (user && user.lang) || "";
+  if (saved && !picked) {
+    if (saved !== trLang()) trSetLang(saved);
+    return;
+  }
+  if (trChosen() && saved !== trLang()) {
+    try { SP.setSession(SP.token(), await SP.api("/api/me", { body: { lang: trLang() } })); } catch {}
+  }
+}
+
+function bindLangPicker() {
+  document.querySelectorAll("[data-lang-pick]").forEach((btn) => {
+    trPicker(btn, async (code) => {
+      btn.disabled = true;
+      trSetLang(code);
+      if (SP.token() && SP.claims()) {
+        try { SP.setSession(SP.token(), await SP.api("/api/me", { body: { lang: code }, allow401: true })); } catch {}
+      } else {
+        try { sessionStorage.setItem("sp_lang_pick", "1"); } catch {}
+      }
+      location.reload();
+    });
+  });
+}
+
+// Every page header gets the language button at its right end.
+function addLangButton() {
+  const top = document.querySelector(".top");
+  if (!top || top.querySelector("[data-lang-pick], .lang-wrap")) return;
+  const btn = document.createElement("button");
+  btn.setAttribute("data-lang-pick", "");
+  top.appendChild(btn);
+}
+
+// A language picked where the app script doesn't run (landing and info pages) is saved to the account here.
+function pushPickedLang() {
+  let picked = false;
+  try { picked = sessionStorage.getItem("sp_lang_pick") === "1"; } catch {}
+  if (!picked || !SP.token() || !SP.claims() || document.body.dataset.page === "login") return false;
+  try { sessionStorage.removeItem("sp_lang_pick"); } catch {}
+  SP.keepLang = true;
+  SP.api("/api/me", { body: { lang: trLang() }, allow401: true })
+    .then((me) => { SP.keepLang = false; if (me && me.lang) SP.setSession(SP.token(), me); })
+    .catch(() => { SP.keepLang = false; });
+  return true;
+}
+
+// Picks up a language saved on another device: once per visit, then at most every 10 minutes.
+function refreshLang() {
+  if (!SP.token() || !SP.claims() || document.body.dataset.page === "login") return;
+  let last = 0;
+  try { last = Number(sessionStorage.getItem("sp_lang_at")) || 0; } catch {}
+  if (Date.now() - last < 10 * 60 * 1000) return;
+  try { sessionStorage.setItem("sp_lang_at", String(Date.now())); } catch {}
+  SP.api("/api/me", { allow401: true }).then((me) => { if (me && me.lang) SP.setSession(SP.token(), me); }).catch(() => {});
 }
 
 function loadScript(src) {
@@ -479,7 +559,7 @@ async function setupGoogle() {
     use_fedcm_for_button: true,
     callback: async (r) => {
       gmsg.className = "muted";
-      gmsg.textContent = "Signing you in…";
+      gmsg.textContent = tr("Signing you in…");
       try {
         const pos = (await SP.locate()) || {};
         const data = await SP.api("/api/login/google", { body: { credential: r.credential, ...pos }, allow401: true });
@@ -532,13 +612,15 @@ async function pageNearby() {
       const data = await SP.api("/api/listings?km=" + km + q);
       let rows = (data.listings || []).filter((l) => l.minLeft > 0 && Number(l.distance) <= km);
       if (diet !== "all") rows = rows.filter((l) => (l.diet || "veg") === diet || l.diet === "all");
-      count.textContent = rows.length ? rows.length + " meal" + (rows.length === 1 ? "" : "s") + " within " + km + " km" : "";
+      count.textContent = rows.length;
+      count.classList.toggle("hide", !rows.length);
       if (!rows.length) {
         const n = data.nearest;
         const extra = n
-          ? ` Nearest is ${n.name} at ${n.distance} km.${n.mine ? " That is your listing." : " Update location in Account."}`
+          ? " " + tr("Nearest is {name} at {km} km.", { name: n.name, km: n.distance }) + " " + tr(n.mine ? "That is your listing." : "Update location in Account.")
           : "";
-        grid.innerHTML = `<div class="card"><div class="pad"><p class="muted">No food within ${km} km${diet === "all" ? "" : " for " + diet}.${extra}</p></div></div>`;
+        const none = diet === "all" ? tr("No food within {km} km.", { km }) : tr("No {diet} food within {km} km.", { km, diet: tr(diet === "veg" ? "Veg" : "Non-veg") });
+        grid.innerHTML = `<div class="card"><div class="pad"><p class="muted">${none}${extra}</p></div></div>`;
         return;
       }
       rows.forEach((l) => { try { sessionStorage.setItem("sp_listing_" + l.id, JSON.stringify(l)); } catch {} });
@@ -558,7 +640,7 @@ async function pageNearby() {
       if (qBox) qBox.oninput = () => { shown = PAGE; paintRows(); };
       paintRows();
     } catch (e) {
-      count.textContent = "";
+      count.classList.add("hide");
       grid.innerHTML = `<div class="card"><div class="pad"><p class="err">${e.message}</p></div></div>`;
     }
   }
@@ -586,7 +668,7 @@ async function pageListing() {
   if (!requireMode()) return;
   const id = SP.qs("id");
   const root = document.getElementById("root");
-  if (!id) { root.innerHTML = "<p>Missing listing.</p>"; return; }
+  if (!id) { root.innerHTML = `<p>${tr("Missing listing.")}</p>`; return; }
   let data = null;
   try {
     const raw = sessionStorage.getItem("sp_listing_" + id);
@@ -596,7 +678,7 @@ async function pageListing() {
     data = await SP.api("/api/listings/" + id);
   } catch (e) {
     if (!data || !data.listing) {
-      root.innerHTML = `<p class="muted">Could not open this listing.</p><p><a href="${home()}">← Back</a></p>`;
+      root.innerHTML = `<p class="muted">${tr("Could not open this listing.")}</p><p><a href="${home()}">← ${tr("Back")}</a></p>`;
       return;
     }
   }
@@ -608,26 +690,31 @@ async function pageListing() {
     if (giver && l.mine) {
       const reqs = data.requests || [];
       action = reqs.length
-        ? reqs.map((o) => `<button class="btn" type="button" data-accept="${o.id}">Accept pickup request</button>`).join("")
-        : '<p class="muted">Waiting for a pickup request.</p><p style="margin-top:10px"><a class="btn" href="mine.html">Open Mine</a></p>';
+        ? reqs.map((o) => `<button class="btn" type="button" data-accept="${o.id}">${tr("Accept pickup request")}</button>`).join("")
+        : `<p class="muted">${tr("Waiting for a pickup request.")}</p><p style="margin-top:10px"><a class="btn" href="mine.html">${tr("Open Mine")}</a></p>`;
     } else if (giver) {
-      action = '<p class="muted">You are in Give mode.</p><p style="margin-top:10px"><a class="btn" href="role.html">Switch to Need</a></p>';
+      action = `<p class="muted">${tr("You are in Give mode.")}</p><p style="margin-top:10px"><a class="btn" href="role.html">${tr("Switch to Need")}</a></p>`;
     } else if (l.mine) {
-      action = '<span class="muted">This is your listing.</span>';
+      action = `<span class="muted">${tr("This is your listing.")}</span>`;
     } else {
-      action = `<button class="btn" id="req" type="button">${data.orderId ? "Open request" : "Request this food"}</button>`;
+      action = `<button class="btn" id="req" type="button">${tr(data.orderId ? "Open request" : "Request this food")}</button>`;
     }
     root.innerHTML = `
-      <p><a href="${home()}">← Back</a></p>
+      <a class="back-link" href="${home()}">← ${tr("Back")}</a>
       <div class="card">
-        <img src="${l.image}" alt="">
+        <img class="listing-photo" src="${l.image}" alt="">
         <div class="pad">
-          <div class="row"><h1>${l.name}</h1><span class="badge">${(l.diet || "veg").toUpperCase()}</span></div>
-          <p class="meta">${l.servings} servings · ${l.category} · ${l.distance} km · free pickup</p>
-          <p class="meta">${l.given || 0} pickups done on this listing · ${l.waiting || 0} waiting</p>
-          <p class="meta">Giver completed ${l.providerGiven || 0} · you collected ${l.myCollected || 0}</p>
+          <div class="listing-title"><h1>${l.name}</h1><span class="badge">${dietBadge(l.diet)}</span><span class="badge time">${tr("free pickup")}</span></div>
+          <div class="facts">
+            <div><span>${tr("Servings")}</span><b>${l.servings}</b></div>
+            <div><span>${tr("Category")}</span><b>${l.category}</b></div>
+            <div><span>${tr("Distance")}</span><b>${l.distance} km</b></div>
+            <div><span>${tr("Pickups done")}</span><b>${l.given || 0}</b></div>
+            <div><span>${tr("Waiting")}</span><b>${l.waiting || 0}</b></div>
+          </div>
+          <p class="meta">${tr("Giver completed {n} · you collected {m}", { n: l.providerGiven || 0, m: l.myCollected || 0 })}</p>
           <p style="margin:12px 0">${l.note || ""}</p>
-          <p class="muted">Exact house number is shown only after the giver accepts.</p>
+          <p class="muted">${tr("Exact house number is shown only after the giver accepts.")}</p>
           <p class="row" style="margin-top:16px">${action}</p>
           <p id="msg" class="ok"></p>
         </div>
@@ -654,26 +741,35 @@ async function pageListing() {
       };
     });
   } catch (e) {
-    root.innerHTML = `<p class="muted">Could not open this listing.</p><p><a href="${home()}">← Back</a></p>`;
+    root.innerHTML = `<p class="muted">${tr("Could not open this listing.")}</p><p><a href="${home()}">← ${tr("Back")}</a></p>`;
   }
+}
+
+function servingsText(n) {
+  return tr(Number(n) === 1 ? "{n} serving" : "{n} servings", { n });
+}
+
+function dietBadge(d) {
+  const v = d || "veg";
+  return tr(v === "veg" ? "VEG" : v === "nonveg" ? "NONVEG" : v === "all" ? "ALL" : v.toUpperCase());
 }
 
 function extraFoodCard(l) {
   const wait = (l.waiting || 0) > 0;
   const done = l.status === "done" || (l.given || 0) > 0;
-  const badge = done ? '<span class="badge">Collected</span>' : wait ? '<span class="badge time">Waiting</span>' : "";
+  const badge = done ? `<span class="badge">${tr("Collected")}</span>` : wait ? `<span class="badge time">${tr("Waiting")}</span>` : "";
   const order = ((l.history || l.requests || []).find((o) => o && o.id)) || null;
   const cta = done
-    ? (order ? `<a class="ghost food-cta" href="order.html?id=${order.id}">View details</a>` : "")
-    : `<a class="btn food-cta" href="listing.html?id=${l.id}">Open extra food</a>`;
+    ? (order ? `<a class="ghost food-cta" href="order.html?id=${order.id}">${tr("View details")}</a>` : "")
+    : `<a class="btn food-cta" href="listing.html?id=${l.id}">${tr("Open extra food")}</a>`;
   return `<article class="food-row">
     <img src="${l.image}" alt="">
     <div class="food-body">
-      <span class="food-tag">Posted extra food</span>
+      <span class="food-tag">${tr("Posted extra food")}</span>
       <h3>${l.name}</h3>
-      <p class="food-line"><span>Servings</span><b>${l.servings}</b></p>
-      <p class="food-line"><span>Available until</span><b>${SP.when(l.until)}</b></p>
-      <p class="food-line"><span>Pickup requests</span><b>${(l.waiting || 0) + (l.given || 0)}</b></p>
+      <p class="food-line"><span>${tr("Servings")}</span><b>${l.servings}</b></p>
+      <p class="food-line"><span>${tr("Available until")}</span><b>${SP.when(l.until)}</b></p>
+      <p class="food-line"><span>${tr("Pickup requests")}</span><b>${(l.waiting || 0) + (l.given || 0)}</b></p>
       ${badge}
       ${cta}
     </div>
@@ -682,14 +778,14 @@ function extraFoodCard(l) {
 
 function nearbyNeedCard(n) {
   return `<div class="card req-card"><div class="pad">
-    <div class="row"><h3>${n.what}</h3><span class="badge">${n.servings} serving${n.servings === 1 ? "" : "s"}</span></div>
-    <p class="req-note muted">A neighbor nearby needs this. Accept to share your pickup address.</p>
-    <div class="kv"><span>Distance</span><b>${n.distance} km</b></div>
-    <div class="kv"><span>Posted</span><b>${SP.when(n.createdAt)}</b></div>
-    <div class="kv"><span>Needed by</span><b>${SP.when(n.until)}</b></div>
-    <div class="kv"><span>Time left</span><b>${SP.left(n.minLeft)}</b></div>
+    <div class="row"><h3>${n.what}</h3><span class="badge">${servingsText(n.servings)}</span></div>
+    <p class="req-note muted">${tr("A neighbor nearby needs this. Accept to share your pickup address.")}</p>
+    <div class="kv"><span>${tr("Distance")}</span><b>${n.distance} km</b></div>
+    <div class="kv"><span>${tr("Posted")}</span><b>${SP.when(n.createdAt)}</b></div>
+    <div class="kv"><span>${tr("Needed by")}</span><b>${SP.when(n.until)}</b></div>
+    <div class="kv"><span>${tr("Time left")}</span><b>${SP.left(n.minLeft)}</b></div>
     <p class="row" style="margin-top:14px">
-      <button class="btn" type="button" data-offer="${n.id}">Accept</button>
+      <button class="btn" type="button" data-offer="${n.id}">${tr("Accept")}</button>
     </p>
   </div></div>`;
 }
@@ -713,7 +809,7 @@ function fillCategories(selected) {
   const catSel = document.getElementById("category");
   if (!catSel) return;
   const rows = catsForDiet();
-  catSel.innerHTML = ['<option value="">Select category</option>']
+  catSel.innerHTML = [`<option value="">${tr("Select category")}</option>`]
     .concat(rows.map((c) => `<option value="${c.slug}">${c.name}</option>`)).join("");
   if (selected && rows.some((c) => c.slug === selected)) catSel.value = selected;
 }
@@ -721,7 +817,7 @@ function fillCategories(selected) {
 function applyNeedFood(what) {
   const q = String(what || "").trim().toLowerCase();
   if (!q) return;
-  const hit = giveCatalog.find((c) => c.name.toLowerCase() === q || c.slug === q);
+  const hit = giveCatalog.find((c) => c.slug === q || String(c.en || "").toLowerCase() === q || c.name.toLowerCase() === q);
   if (hit) fillCategories(hit.slug);
 }
 
@@ -737,6 +833,8 @@ function openGiveForm(need) {
     applyNeedFood(need.what);
   }
   box.classList.remove("hide");
+  const sub = document.getElementById("give-sub");
+  if (sub) sub.textContent = tr("Tell neighbors what you have and when they can pick it up.");
   const list = document.getElementById("give-list");
   if (list) list.classList.add("hide");
   const openBtn = document.getElementById("open-give");
@@ -815,6 +913,8 @@ async function pageGive() {
   if (openGive) openGive.onclick = () => openGiveForm();
   if (closeGive) closeGive.onclick = () => {
     if (giveBox) giveBox.classList.add("hide");
+    const sub = document.getElementById("give-sub");
+    if (sub) sub.textContent = tr("Post a listing in a minute. Neighbors nearby can request a free pickup.");
     const list = document.getElementById("give-list");
     if (list) list.classList.remove("hide");
     if (openGive) openGive.classList.remove("hide");
@@ -826,7 +926,7 @@ async function pageGive() {
       const catSel = document.getElementById("category");
       const cat = catsForDiet().find((c) => c.slug === catSel.value) || giveCatalog.find((c) => c.slug === catSel.value);
       await SP.api("/api/listings", { body: {
-        name: cat ? cat.name : catSel.value,
+        name: cat ? cat.en || cat.name : catSel.value,
         category: catSel.value,
         diet: document.getElementById("diet").value,
         servings: document.getElementById("servings").value,
@@ -857,12 +957,12 @@ async function pageGive() {
         setText("posted-count", rows.length);
         if (!rows.length) {
           posted.innerHTML = list.length
-            ? '<div class="give-empty"><b>No matches</b><p class="muted">Try a different food name.</p></div>'
+            ? `<div class="give-empty"><b>${tr("No matches")}</b><p class="muted">${tr("Try a different food name.")}</p></div>`
             : `<div class="give-empty">
                 <span class="give-empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h16c0 5-3.5 9-8 9s-8-4-8-9z"/><path d="M8 10V8a4 4 0 018 0v2"/></svg></span>
-                <b>No extra food posted yet</b>
-                <p class="muted">Cooked too much or have packed food to spare? Post it and a neighbor can pick it up.</p>
-                <button class="ghost" type="button" data-open-give>Post your first listing</button>
+                <b>${tr("No extra food posted yet")}</b>
+                <p class="muted">${tr("Cooked too much or have packed food to spare? Post it and a neighbor can pick it up.")}</p>
+                <button class="ghost" type="button" data-open-give>${tr("Post your first listing")}</button>
               </div>`;
           const first = posted.querySelector("[data-open-give]");
           if (first) first.onclick = () => openGiveForm();
@@ -987,27 +1087,27 @@ async function pageMine() {
     function paintMine() {
     const parts = [];
     const icoBowl = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h16c0 5-3.5 9-8 9s-8-4-8-9z"/><path d="M8 10V8a4 4 0 018 0v2"/></svg>';
-    const kindLabel = { pending: "Pending", ready: "Ready for pickup", collected: "Collected", cancelled: "Cancelled" };
+    const kindLabel = { pending: tr("Pending"), ready: tr("Ready for pickup"), collected: tr("Collected"), cancelled: tr("Cancelled") };
     const dayOf = (t) => (whenLine(t) || "").split(" · ")[0];
     const mineCard = (x) => `<article class="mine-card">
       <div class="mine-main">
         ${x.image ? `<img class="mine-ico" src="${x.image}" alt="">` : `<span class="mine-ico">${icoBowl}</span>`}
         <div>
           <div class="mine-title-row"><h3>${x.title}</h3><span class="st st-${x.kind}">${kindLabel[x.kind]}</span></div>
-          <p class="mine-sub">${x.servings} serving${x.servings === 1 ? "" : "s"}${x.place ? " · " + x.place : ""}</p>
-          ${x.oid ? `<p class="mine-id">${x.oid}</p>` : ""}
+          <p class="mine-sub">${servingsText(x.servings)}${x.place ? " · " + x.place : ""}</p>
         </div>
       </div>
       <div class="mine-foot">
-        <div class="mine-who">${x.who || "Waiting"}<small>${x.when || ""}</small></div>
-        ${x.accept ? `<button class="btn" type="button" data-accept="${x.accept}">Accept</button>` : x.oid ? `<a class="mine-link" href="order.html?id=${x.oid}">View details ›</a>` : x.inactive ? `<button class="btn-del" type="button" data-inactive="${x.inactive}">Set inactive</button>` : ""}
+        <div class="mine-who">${x.who || tr("Waiting")}<small>${x.when || ""}</small></div>
+        ${x.accept ? `<button class="btn" type="button" data-accept="${x.accept}">${tr("Accept")}</button>` : x.oid ? `<a class="mine-link" href="order.html?id=${x.oid}">${tr("View details")} ›</a>` : x.inactive ? `<button class="btn-danger" type="button" data-inactive="${x.inactive}">${tr("Set inactive")}</button>` : ""}
       </div>
     </article>`;
     if (role() === "giver") {
       const incoming = takeMore(incomingAll, shown.incoming);
-      parts.push("<h2>Pickup requests</h2>");
-      parts.push('<p class="mine-lead">Accept a request to share your pickup address.</p>');
-      if (!incoming.total) parts.push('<div class="card"><div class="pad"><p class="muted">No requests yet. Wait for someone in Need mode.</p></div></div>');
+      parts.push(`<div class="page-head"><h1 class="page-title">${tr("Mine")}</h1><p class="page-sub">${tr("Track food you listed and pickups.")}</p></div>`);
+      parts.push(`<h2 class="section-title">${tr("Pickup requests")}</h2>`);
+      parts.push(`<p class="section-lead">${tr("Accept a request to share your pickup address.")}</p>`);
+      if (!incoming.total) parts.push(`<div class="card"><div class="pad"><p class="muted">${tr("No requests yet. Wait for someone in Need mode.")}</p></div></div>`);
       incoming.rows.forEach((o) => {
         parts.push(mineCard({
           title: o.name,
@@ -1016,15 +1116,14 @@ async function pageMine() {
           place: o.address || (SP.user() || {}).address || "",
           oid: o.id,
           image: o.image || "",
-          who: o.seekerName || "Neighbor",
+          who: SP.person(o.seekerName),
           when: dayOf(o.createdAt),
           accept: o.id
         }));
       });
       parts.push(moreBar("incoming", incoming.shown, incoming.total));
-      parts.push("<h2>Food you gave</h2>");
-      parts.push('<p class="mine-lead">Track food you listed and pickups.</p>');
-      const pills = [["all", "All"], ["pending", "Pending"], ["ready", "Ready for pickup"], ["collected", "Collected"], ["cancelled", "Cancelled"]];
+      parts.push(`<h2 class="section-title">${tr("Food you gave")}</h2>`);
+      const pills = [["all", "All"], ["pending", "Pending"], ["ready", "Ready for pickup"], ["collected", "Collected"], ["cancelled", "Cancelled"]].map(([k, l]) => [k, tr(l)]);
       parts.push('<div class="pills">' + pills.map(([k, l]) => `<button type="button" data-filter="${k}" class="${mineFilter === k ? "on" : ""}">${l}</button>`).join("") + "</div>");
       const givenItems = [];
       givenAll.forEach((l) => {
@@ -1041,7 +1140,7 @@ async function pageMine() {
           place: l.address || (SP.user() || {}).address || "",
           oid: person && person.id,
           image: l.image || "",
-          who: person ? (person.seekerName || "Neighbor") : "No one yet",
+          who: person ? SP.person(person.seekerName) : tr("No one yet"),
           when: dayOf((person && (person.collectedAt || person.acceptedAt || person.createdAt)) || l.createdAt),
           inactive: expired ? l.id : ""
         });
@@ -1055,12 +1154,12 @@ async function pageMine() {
           place: o.address || "",
           oid: o.id,
           image: o.image || "",
-          who: o.seekerName || "Neighbor",
+          who: SP.person(o.seekerName),
           when: dayOf(o.collectedAt || o.acceptedAt || o.createdAt)
         });
       });
       const filteredGive = mineFilter === "all" ? givenItems : givenItems.filter((x) => x.kind === mineFilter);
-      if (!filteredGive.length) parts.push('<div class="card"><div class="pad"><p class="muted">No food in this list. Publish from <a href="provider.html">Give</a>.</p></div></div>');
+      if (!filteredGive.length) parts.push(`<div class="card"><div class="pad"><p class="muted">${tr("No food in this list. Publish from")} <a href="provider.html">${tr("Give")}</a>.</p></div></div>`);
       const gave = takeMore(filteredGive, shown.gave);
       gave.rows.forEach((x) => parts.push(mineCard(x)));
       parts.push(moreBar("gave", gave.shown, gave.total));
@@ -1072,7 +1171,7 @@ async function pageMine() {
         if (status === "accepted") return "ready";
         return "pending";
       };
-      const kindLabel = { pending: "Pending", ready: "Ready for pickup", collected: "Collected", cancelled: "Cancelled" };
+      const kindLabel = { pending: tr("Pending"), ready: tr("Ready for pickup"), collected: tr("Collected"), cancelled: tr("Cancelled") };
       const labeled = needRowsAll.map((row) => {
         const n = row.n;
         const o = row.o;
@@ -1082,18 +1181,18 @@ async function pageMine() {
       });
       const filtered = mineFilter === "all" ? labeled : labeled.filter((r) => r.kind === mineFilter);
       const rows = takeMore(filtered, shown.req);
-      const pills = [["all", "All"], ["pending", "Pending"], ["ready", "Ready for pickup"], ["collected", "Collected"], ["cancelled", "Cancelled"]];
-      parts.push("<h2>My requests</h2>");
-      parts.push('<p class="mine-lead">Track your food requests and pickups.</p>');
+      const pills = [["all", "All"], ["pending", "Pending"], ["ready", "Ready for pickup"], ["collected", "Collected"], ["cancelled", "Cancelled"]].map(([k, l]) => [k, tr(l)]);
+      parts.push(`<div class="page-head"><h1 class="page-title">${tr("My requests")}</h1><p class="page-sub">${tr("Track your food requests and pickups.")}</p></div>`);
       parts.push('<div class="pills">' + pills.map(([k, l]) => `<button type="button" data-filter="${k}" class="${mineFilter === k ? "on" : ""}">${l}</button>`).join("") + "</div>");
-      if (!rows.total) parts.push('<div class="card"><div class="pad"><p class="muted">No requests in this list.</p></div></div>');
+      if (!rows.total) parts.push(`<div class="card"><div class="pad"><p class="muted">${tr("No requests in this list.")}</p></div></div>`);
       rows.rows.forEach((row) => {
         const n = row.n;
         const o = row.o;
-        const title = (n && n.what) || (o && o.name) || "Request";
+        const title = (n && n.what) || (o && o.name) || tr("Request");
         const servings = (n && n.servings) || (o && o.servings) || 1;
         const place = (o && o.address) || (SP.user() || {}).address || "";
-        const giver = (o && o.giverName) || (n && n.giverName) || "Waiting";
+        const giverName = (o && o.giverName) || (n && n.giverName);
+        const giver = giverName ? SP.person(giverName) : tr(row.kind === "pending" ? "Waiting" : "No one yet");
         const when = whenLine((o && (o.collectedAt || o.acceptedAt || o.createdAt)) || (n && n.createdAt)).split(" · ")[0];
         const oid = (o && o.id) || "";
         const img = (o && o.image) || "";
@@ -1102,13 +1201,12 @@ async function pageMine() {
             ${img ? `<img class="mine-ico" src="${img}" alt="">` : `<span class="mine-ico">${icoBowl}</span>`}
             <div>
               <div class="mine-title-row"><h3>${title}</h3><span class="st st-${row.kind}">${kindLabel[row.kind]}</span></div>
-              <p class="mine-sub">${servings} serving${servings === 1 ? "" : "s"}${place ? " · " + place : ""}</p>
-              ${oid ? `<p class="mine-id">${oid}</p>` : ""}
+              <p class="mine-sub">${servingsText(servings)}${place ? " · " + place : ""}</p>
             </div>
           </div>
           <div class="mine-foot">
             <div class="mine-who">${giver}<small>${when}</small></div>
-            ${oid ? `<a class="mine-link" href="order.html?id=${oid}">View details ›</a>` : ""}
+            ${oid ? `<a class="mine-link" href="order.html?id=${oid}">${tr("View details")} ›</a>` : ""}
           </div>
         </article>`);
       });
@@ -1127,9 +1225,9 @@ function whenLine(t) {
   if (t == null || t === "") return "";
   const d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
   if (!Number.isFinite(d.getTime())) return "";
-  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()];
+  const mon = tr(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]);
   let h = d.getHours();
-  const ap = h >= 12 ? "PM" : "AM";
+  const ap = tr(h >= 12 ? "PM" : "AM");
   h = h % 12 || 12;
   return String(d.getDate()).padStart(2, "0") + " " + mon + " " + d.getFullYear() + " · " + String(h).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + ap;
 }
@@ -1146,7 +1244,7 @@ async function pageOrder() {
   if (!requireMode()) return;
   const id = SP.qs("id");
   const root = document.getElementById("root");
-  if (!id) { root.innerHTML = "<p>Missing pickup.</p>"; return; }
+  if (!id) { root.innerHTML = `<p>${tr("Missing pickup.")}</p>`; return; }
   try {
     const data = await SP.api("/api/orders/" + id);
     const o = data.order;
@@ -1158,39 +1256,38 @@ async function pageOrder() {
     const icoGive = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-4.6-9.4-8.5C.6 9.2 2.4 5 6.4 5c2 0 3.3 1.1 4.6 2.7C12.3 6.1 13.6 5 15.6 5c4 0 5.8 4.2 3.8 7.5C19 16.4 12 21 12 21z"/></svg>';
     const step = (on, title, t) => `<div class="prog-step${on ? " on" : ""}"><i>${on ? "✓" : ""}</i><div><b>${title}</b>${t ? `<span>${whenLine(t)}</span>` : ""}</div></div>`;
     root.innerHTML = `
-      <p><a href="mine.html">← My requests</a></p>
-      <h1>Pickup details</h1>
-      <p class="pickup-kicker">Order #${o.id}</p>
+      <a class="back-link" href="mine.html">← ${tr("Mine")}</a>
+      <h1 class="page-title">${tr("Pickup details")}</h1>
+      <p class="pickup-kicker">${tr("Order #{id}", { id: o.id })}</p>
       <div class="card pickup-card"><div class="pad">
         <div class="pickup-top">
-          <span class="badge ${ready ? "time" : ""}">${done ? "✓ " : ""}${SP.statusLabel(o.status)}${ready ? " · Ready" : ""}</span>
-          <span class="pickup-serv">${o.servings} serving${o.servings === 1 ? "" : "s"}</span>
+          <span class="badge ${ready ? "time" : ""}">${done ? "✓ " : ""}${SP.statusLabel(o.status)}${ready ? " · " + tr("Ready") : ""}</span>
+          <span class="pickup-serv">${servingsText(o.servings)}</span>
         </div>
         <h3>${o.name}</h3>
-        <div class="who-row"><span class="who-ico">${icoUser}</span><div><small>Requested by</small><b>${o.seekerName || "Neighbor"}</b><em>${o.seeker || ""}</em></div></div>
-        <div class="who-row"><span class="who-ico">${icoGive}</span><div><small>Food provided by</small><b>${o.giverName || "Neighbor"}</b><em>${o.giver || ""}</em></div></div>
+        <div class="who-row"><span class="who-ico">${icoUser}</span><div><small>${tr("Requested by")}</small><b>${SP.person(o.seekerName)}</b><em>${o.seeker || ""}</em></div></div>
+        <div class="who-row"><span class="who-ico">${icoGive}</span><div><small>${tr("Food provided by")}</small><b>${SP.person(o.giverName)}</b><em>${o.giver || ""}</em></div></div>
         <div class="prog">
-          <h4>Pickup progress</h4>
-          ${step(!!o.createdAt, "Request submitted", o.createdAt)}
-          ${step(!!o.acceptedAt, "Request accepted", o.acceptedAt)}
-          ${step(!!o.collectedAt, "Food collected", o.collectedAt)}
+          <h4>${tr("Pickup progress")}</h4>
+          ${step(!!o.createdAt, tr("Request submitted"), o.createdAt)}
+          ${step(!!o.acceptedAt, tr("Request accepted"), o.acceptedAt)}
+          ${step(!!o.collectedAt, tr("Food collected"), o.collectedAt)}
         </div>
-        ${o.address ? `<div class="loc-box"><b>Pickup location</b>${o.address}<div class="muted">Call after you reach the gate.</div></div>` : `<p class="muted">${o.hint || ""}</p>`}
-        ${done ? '<div class="done-box"><b>Pickup completed successfully!</b><span class="muted">Thank you for helping reduce food waste.</span></div>' : ""}
+        ${o.address ? `<div class="loc-box"><b>${tr("Pickup location")}</b>${o.address}<div class="muted">${tr("Call after you reach the gate.")}</div></div>` : `<p class="muted">${o.hint ? tr(o.hint) : ""}</p>`}
+        ${done ? `<div class="done-box"><b>${tr("Pickup completed successfully!")}</b><span class="muted">${tr("Thank you for helping reduce food waste.")}</span></div>` : ""}
         <p class="ok" id="done"></p>
-        ${reviewed ? `<div class="rev-head"><h4>${o.mineRequest ? "Your review" : "Review received"}</h4><b>${data.review.rating}/5</b></div><div class="stars">${starsHtml(data.review.rating)}</div>${data.review.comment ? `<div class="fb-box"><small>${o.mineRequest ? "Your feedback" : "Feedback"}</small>${data.review.comment}</div>` : ""}` : ""}
-        ${canReview ? `<div class="rev-head"><h4>Your review</h4><b id="rate-n">5/5</b></div>
+        ${reviewed ? `<div class="rev-head"><h4>${tr(o.mineRequest ? "Your review" : "Review received")}</h4><b>${data.review.rating}/5</b></div><div class="stars">${starsHtml(data.review.rating)}</div>${data.review.comment ? `<div class="fb-box"><small>${tr(o.mineRequest ? "Your feedback" : "Feedback")}</small>${data.review.comment}</div>` : ""}` : ""}
+        ${canReview ? `<div class="rev-head"><h4>${tr("Your review")}</h4><b id="rate-n">5/5</b></div>
             <div class="stars" id="stars">${starsHtml(5, true)}</div>
             <input type="hidden" id="rating" value="5">
-            <textarea id="comment" rows="3" placeholder="How was the pickup?"></textarea>
+            <textarea id="comment" rows="3" placeholder="${tr("How was the pickup?")}"></textarea>
             <p id="rev-msg" class="ok"></p>` : ""}
         <p class="row" style="margin-top:14px">
-          ${ready && o.mineRequest ? '<button class="btn" id="got" type="button">I collected it</button>' : ""}
-          ${o.status === "requested" && o.mineGive ? '<button class="btn" id="ok" type="button">Accept request</button>' : ""}
-          ${canReview ? '<button class="btn" id="rev" type="button">Submit review</button>' : ""}
+          ${ready && o.mineRequest ? `<button class="btn" id="got" type="button">${tr("I collected it")}</button>` : ""}
+          ${o.status === "requested" && o.mineGive ? `<button class="btn" id="ok" type="button">${tr("Accept request")}</button>` : ""}
+          ${canReview ? `<button class="btn" id="rev" type="button">${tr("Submit review")}</button>` : ""}
         </p>
-        <a class="help-link" href="help.html?order=${encodeURIComponent(o.id)}">Need help with this pickup?</a>
-        <a class="ghost back-wide" href="mine.html">← Back to requests</a>
+        <a class="help-link" href="help.html?order=${encodeURIComponent(o.id)}">${tr("Need help with this pickup?")}</a>
       </div></div>`;
     const got = document.getElementById("got");
     if (got) got.onclick = async () => {
@@ -1256,7 +1353,7 @@ async function pageProfile() {
     if (u && Number.isFinite(Number(u.lat)) && Number.isFinite(Number(u.lng))) {
       return Number(u.lat).toFixed(4) + ", " + Number(u.lng).toFixed(4);
     }
-    return "Not set";
+    return tr("Not set");
   }
   function placeLine(u) {
     return [u && u.city, u && u.state, u && u.country].filter(Boolean).join(", ");
@@ -1268,17 +1365,20 @@ async function pageProfile() {
     contact.value = u.contactPhone || "";
     name.value = u.name || "";
     address.value = u.address || "";
-    loc.textContent = "Location: " + (placeLine(u) ? placeLine(u) + " · " : "") + locText(u);
+    loc.textContent = tr("Location:") + " " + (placeLine(u) ? placeLine(u) + " · " : "") + locText(u);
   }
   function showView(u) {
     me = u;
-    document.getElementById("v-name").textContent = u.name || "Neighbor";
-    document.getElementById("v-role").textContent = u.role === "giver" ? "Give" : u.role === "seeker" ? "Need" : "Pick mode";
+    document.getElementById("v-name").textContent = SP.person(u.name);
+    document.getElementById("name-hint").classList.toggle("hide", !!u.name && u.name !== "Neighbor");
+    document.getElementById("acct-title").textContent = tr("Account");
+    document.getElementById("acct-sub").textContent = tr("Your details, language and settings.");
+    document.getElementById("v-role").textContent = tr(u.role === "giver" ? "Give" : u.role === "seeker" ? "Need" : "Pick mode");
     document.getElementById("v-phone").textContent = u.phone || "—";
     document.getElementById("v-email").textContent = u.email || "";
     document.getElementById("v-email-row").classList.toggle("hide", !u.email);
     document.getElementById("v-phone-row").classList.toggle("hide", !u.phone && !!u.email);
-    document.getElementById("v-contact").textContent = u.contactPhone || "Not added";
+    document.getElementById("v-contact").textContent = u.contactPhone || tr("Not added");
     document.getElementById("v-contact-row").classList.toggle("hide", !!u.phone);
     document.getElementById("v-address").textContent = u.address || "—";
     document.getElementById("v-city").textContent = u.city || "—";
@@ -1293,6 +1393,8 @@ async function pageProfile() {
     fillForm(me);
     msg.className = "muted";
     msg.textContent = "";
+    document.getElementById("acct-title").textContent = tr("Edit account");
+    document.getElementById("acct-sub").textContent = tr("Update your name and pickup address.");
     view.classList.add("hide");
     form.classList.remove("hide");
   }
@@ -1312,7 +1414,7 @@ async function pageProfile() {
   SP.api("/api/support/unread").then((r) => {
     const el = document.getElementById("help-new");
     if (el && r.count) {
-      el.textContent = r.count + " new " + (r.count === 1 ? "reply" : "replies");
+      el.textContent = tr(r.count === 1 ? "{n} new reply" : "{n} new replies", { n: r.count });
       el.classList.remove("hide");
       document.getElementById("help-row").href = "help.html?view=mine";
     }
@@ -1321,16 +1423,16 @@ async function pageProfile() {
   document.getElementById("cancel").onclick = () => showView(me);
   document.getElementById("gps").onclick = async () => {
     msg.className = "muted";
-    msg.textContent = "Getting location…";
+    msg.textContent = tr("Getting location…");
     pin = await SP.locate();
     if (!pin) {
       msg.className = "err";
-      msg.textContent = "Location blocked. Allow location and try again.";
+      msg.textContent = tr("Location blocked. Allow location and try again.");
       return;
     }
-    loc.textContent = "Location: " + locText(pin) + " (will save on Update)";
+    loc.textContent = tr("Location:") + " " + locText(pin) + " " + tr("(will save on Update)");
     msg.className = "ok";
-    msg.textContent = "Location ready. Tap Update to save.";
+    msg.textContent = tr("Location ready. Tap Update to save.");
   };
   document.getElementById("save").onclick = async () => {
     msg.className = "ok";
@@ -1344,7 +1446,7 @@ async function pageProfile() {
   };
   document.getElementById("out").onclick = () => SP.logout();
   document.getElementById("delete-account").onclick = async () => {
-    if (!confirm("Delete your Bhojaa account? Your profile, listings, requests, chats and history will be permanently removed. This can't be undone.")) return;
+    if (!confirm(tr("Delete your Bhojaa account? Your profile, listings, requests, chats and history will be permanently removed. This can't be undone."))) return;
     try {
       await SP.api("/api/me/delete", { body: { confirm: true } });
       SP.clearSession();
@@ -1362,7 +1464,7 @@ async function pageHelp() {
   const orderId = SP.qs("order") || "";
   const me = SP.user() || {};
   const firstName = String((me.profile && me.profile.name) || me.name || "").split(" ")[0];
-  const STATUS = { open: ["Waiting for reply", "st-pending"], answered: ["Answered", "st-collected"], closed: ["Closed", "st-closed"] };
+  const STATUS = { open: [tr("Waiting for reply"), "st-pending"], answered: [tr("Answered"), "st-collected"], closed: [tr("Closed"), "st-closed"] };
   const avatar = '<span class="chat-ava" aria-hidden="true"><img src="logo.svg" alt=""></span>';
   const sendIco = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z" fill="currentColor"/></svg>';
   let topics = [];
@@ -1375,17 +1477,17 @@ async function pageHelp() {
   root.innerHTML = `
     <div class="chat">
       <div class="chat-head">
-        <h1 class="page-title">Help</h1>
+        <h1 class="page-title">${tr("Help")}</h1>
         <div class="chat-tabs" role="tablist">
-          <button type="button" role="tab" data-tab="ask">Ask</button>
-          <button type="button" role="tab" data-tab="mine">My questions <span class="chat-dot hide" id="dot"></span></button>
+          <button type="button" role="tab" data-tab="ask">${tr("Ask")}</button>
+          <button type="button" role="tab" data-tab="mine">${tr("My questions")} <span class="chat-dot hide" id="dot"></span></button>
         </div>
       </div>
       <div class="chat-log" id="log" aria-live="polite"></div>
       <div class="chat-chips" id="chips"></div>
       <form class="chat-bar hide" id="bar">
-        <textarea id="msg" rows="1" maxlength="1000" placeholder="Type your message"></textarea>
-        <button type="submit" class="chat-send" id="send" aria-label="Send">${sendIco}</button>
+        <textarea id="msg" rows="1" maxlength="1000" placeholder="${tr("Type your message")}"></textarea>
+        <button type="submit" class="chat-send" id="send" aria-label="${tr("Send")}">${sendIco}</button>
       </form>
       <p class="err chat-err" id="err"></p>
     </div>`;
@@ -1429,7 +1531,7 @@ async function pageHelp() {
   async function bot(text) {
     const row = document.createElement("div");
     row.className = "chat-row bot";
-    row.innerHTML = avatar + '<div class="chat-bub typing" aria-label="Typing"><i></i><i></i><i></i></div>';
+    row.innerHTML = avatar + `<div class="chat-bub typing" aria-label="${tr("Typing")}"><i></i><i></i><i></i></div>`;
     log.appendChild(row);
     scrollDown();
     await new Promise((r) => setTimeout(r, calm ? 0 : 550));
@@ -1448,7 +1550,7 @@ async function pageHelp() {
     onSend = on ? handler : null;
     err.textContent = "";
     if (on) {
-      box.placeholder = placeholder || "Type your message";
+      box.placeholder = placeholder || tr("Type your message");
       box.focus();
       scrollDown();
     }
@@ -1491,7 +1593,8 @@ async function pageHelp() {
     log.innerHTML = "";
     setChips([]);
     composer(false);
-    await bot(`Hi${firstName && firstName !== "Neighbor" ? " " + firstName : ""}! What do you need help with?${orderId ? " I’ll attach order #" + orderId + " to anything you send." : ""}`);
+    const hi = firstName && firstName !== "Neighbor" ? tr("Hi {name}!", { name: firstName }) : tr("Hi!");
+    await bot(hi + " " + tr("What do you need help with?") + (orderId ? " " + tr("I’ll attach order #{id} to anything you send.", { id: orderId }) : ""));
     setChips(topicChips());
   }
   async function pick(t) {
@@ -1499,27 +1602,27 @@ async function pageHelp() {
     if (t.isOther) return askDetails(t);
     await bot(t.answer);
     setChips([
-      { label: "That solved it", kind: "yes", run: () => solved(t) },
-      { label: "I still need help", run: () => { bubble("me", "I still need help"); askDetails(t); } }
+      { label: tr("That solved it"), kind: "yes", run: () => solved(t) },
+      { label: tr("I still need help"), run: () => { bubble("me", tr("I still need help")); askDetails(t); } }
     ]);
   }
   async function solved(t) {
-    bubble("me", "That solved it");
+    bubble("me", tr("That solved it"));
     SP.api("/api/support/topics/" + t.id + "/solved", { body: {} }).catch(() => {});
-    await bot("Glad that helped. Anything else?");
+    await bot(tr("Glad that helped. Anything else?"));
     setChips(topicChips());
   }
   async function askDetails(t) {
-    await bot("Tell us what happened. The Bhojaa team will reply here, usually within a day.");
-    composer(true, "Describe the problem", async (text) => {
+    await bot(tr("Tell us what happened. The Bhojaa team will reply here, usually within a day."));
+    composer(true, tr("Describe the problem"), async (text) => {
       const sent = await SP.api("/api/support/tickets", { body: { topicId: t.id, message: text, orderId } });
       bubble("me", text);
       composer(false);
       await loadTickets();
-      await bot("Sent to the Bhojaa team. You’ll find the reply under My questions.");
+      await bot(tr("Sent to the Bhojaa team. You’ll find the reply under My questions."));
       setChips([
-        { label: "Open this conversation", kind: "yes", run: () => showThread(sent.id) },
-        { label: "Ask something else", run: () => startAsk() }
+        { label: tr("Open this conversation"), kind: "yes", run: () => showThread(sent.id) },
+        { label: tr("Ask something else"), run: () => startAsk() }
       ]);
     });
   }
@@ -1536,11 +1639,11 @@ async function pageHelp() {
           const last = (t.messages || [])[t.messages.length - 1] || {};
           return `<button type="button" class="chat-item${t.unread ? " is-new" : ""}" data-open="${esc(t.id)}">
             <span class="chat-item-top"><b>${esc(t.question)}</b><span class="st ${cls}">${label}</span></span>
-            <span class="chat-item-last">${last.from === "admin" ? "Bhojaa team: " : "You: "}${esc(last.text || "")}</span>
-            <span class="chat-item-meta">${esc(whenLine(t.updatedAt || t.createdAt))}${t.orderId ? " · Order #" + esc(t.orderId) : ""}${t.unread ? ` · <b>${t.unread} new</b>` : ""}</span>
+            <span class="chat-item-last">${tr(last.from === "admin" ? "Bhojaa team:" : "You:")} ${esc(last.text || "")}</span>
+            <span class="chat-item-meta">${esc(whenLine(t.updatedAt || t.createdAt))}${t.orderId ? " · " + tr("Order #{id}", { id: esc(t.orderId) }) : ""}${t.unread ? ` · <b>${tr("{n} new", { n: t.unread })}</b>` : ""}</span>
           </button>`;
         }).join("")}</div>`
-      : '<div class="card"><div class="pad"><p class="muted">No questions yet. Start one from Ask.</p></div></div>';
+      : `<div class="card"><div class="pad"><p class="muted">${tr("No questions yet. Start one from Ask.")}</p></div></div>`;
     log.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => showThread(b.dataset.open); });
     window.scrollTo(0, 0);
   }
@@ -1553,18 +1656,18 @@ async function pageHelp() {
     const [label, cls] = STATUS[t.status] || [t.status, ""];
     log.innerHTML = `
       <div class="chat-thread-head">
-        <button type="button" class="link-btn" id="back">← All questions</button>
+        <button type="button" class="link-btn" id="back">← ${tr("All questions")}</button>
         <div><b>${esc(t.question)}</b> <span class="st ${cls}">${label}</span></div>
-        ${t.orderId ? `<span class="muted">Order #${esc(t.orderId)}${t.orderLabel ? " · " + esc(t.orderLabel) : ""}</span>` : ""}
+        ${t.orderId ? `<span class="muted">${tr("Order #{id}", { id: esc(t.orderId) })}${t.orderLabel ? " · " + esc(t.orderLabel) : ""}</span>` : ""}
       </div>`;
     document.getElementById("back").onclick = showList;
-    (t.messages || []).forEach((m) => bubble(m.from === "admin" ? "team" : "me", m.text, (m.from === "admin" ? "Bhojaa team · " : "") + whenLine(m.at)));
-    if (t.status === "open") bubble("bot", "Waiting for the Bhojaa team to reply.");
+    (t.messages || []).forEach((m) => bubble(m.from === "admin" ? "team" : "me", m.text, (m.from === "admin" ? tr("Bhojaa team") + " · " : "") + whenLine(m.at)));
+    if (t.status === "open") bubble("bot", tr("Waiting for the Bhojaa team to reply."));
     if (t.status === "closed") {
-      bubble("bot", "This conversation is closed. Start a new one from Ask if you still need help.");
+      bubble("bot", tr("This conversation is closed. Start a new one from Ask if you still need help."));
       composer(false);
     } else {
-      composer(true, "Add a message", async (text) => {
+      composer(true, tr("Add a message"), async (text) => {
         await SP.api("/api/support/tickets/" + id + "/reply", { body: { message: text } });
         await loadTickets();
         showThread(id);
@@ -1616,6 +1719,9 @@ const pages = {
   help: pageHelp
 };
 const page = document.body.dataset.page;
+addLangButton();
+bindLangPicker();
+if (!pushPickedLang()) refreshLang();
 if (page && pages[page]) pages[page]();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

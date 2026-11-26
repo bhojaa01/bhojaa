@@ -21,7 +21,7 @@ function view(o, who) {
     id: o._id,
     type: listing ? "listing" : "need",
     status: o.status,
-    name: listing ? listing.name : (need ? need.what : ""),
+    name: listing ? listingService.nameOf(listing, who) : (need ? need.what : ""),
     servings: listing ? listing.servings : (need ? need.servings : 0),
     image: listing ? listing.image : config.foodImage,
     note: listing ? listing.note : "",
