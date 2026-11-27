@@ -107,43 +107,51 @@ function dump(u) {
   };
 }
 
-function tokensOf(user) {
-  const t = user && user.tokens && typeof user.tokens === "object" ? user.tokens : {};
-  return { seeker: t.seeker || "", giver: t.giver || "" };
+// Every login (each phone, app or browser) gets its own JWT, and all of them stay valid until
+// that device logs out or the JWT expires. Older user documents kept a single `token` plus one
+// per mode in `tokens`; those still count until the user's next login, mode pick or logout.
+const MAX_SESSIONS = 10;
+
+function sessionsOf(user) {
+  const Token = require("./token.model");
+  if (!user) return [];
+  const legacy = user.tokens && typeof user.tokens === "object" ? Object.values(user.tokens) : [];
+  const all = [...(Array.isArray(user.sessions) ? user.sessions : []), user.token, ...legacy];
+  const out = [];
+  all.forEach((t) => {
+    if (typeof t === "string" && t && !out.includes(t) && Token.claims(t)) out.push(t);
+  });
+  return out;
 }
 
-function setToken(user, token) {
-  user.token = token;
-  db.users.updateById(user._id, { token });
-  return user;
-}
-
-function setRoleToken(user, role, token) {
-  const tokens = tokensOf(user);
-  if (role === "seeker" || role === "giver") tokens[role] = token || "";
-  user.tokens = tokens;
-  db.users.updateById(user._id, { tokens });
-  return user;
-}
-
-function clearToken(user) {
+function writeSessions(user, list) {
+  const sessions = list.slice(-MAX_SESSIONS);
+  user.sessions = sessions;
   user.token = "";
-  db.users.updateById(user._id, { token: "" });
+  user.tokens = {};
+  db.users.updateById(user._id, { sessions, token: "", tokens: {} });
   return user;
 }
 
-function clearRoleToken(user, role) {
-  return setRoleToken(user, role, "");
+function addSession(user, token) {
+  const keep = sessionsOf(user).filter((t) => t !== token);
+  return writeSessions(user, token ? keep.concat(token) : keep);
+}
+
+function removeSession(user, token) {
+  return writeSessions(user, sessionsOf(user).filter((t) => t !== token));
+}
+
+// Replaces the JWT one device is using (for example when it picks a mode) without touching other devices.
+function swapSession(user, oldToken, newToken) {
+  const keep = sessionsOf(user).filter((t) => t !== oldToken && t !== newToken);
+  return writeSessions(user, newToken ? keep.concat(newToken) : keep);
 }
 
 function hasToken(user, t) {
   const Token = require("./token.model");
-  const p = Token.claims(t);
-  if (!p) return false;
-  if (p.role === "seeker" || p.role === "giver") {
-    if (Token.same(tokensOf(user)[p.role], t)) return true;
-  }
-  return Token.same(user.token, t);
+  if (!Token.claims(t)) return false;
+  return sessionsOf(user).some((s) => Token.same(s, t));
 }
 
 // Deletes the account and everything tied to it: listings, requests, orders,
@@ -176,4 +184,4 @@ function save(user) {
   return db.users.save(user);
 }
 
-module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, setToken, setRoleToken, clearToken, clearRoleToken, hasToken, tokensOf };
+module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, sessionsOf, addSession, removeSession, swapSession, hasToken };

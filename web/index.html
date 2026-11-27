@@ -10,6 +10,21 @@
   <meta name="theme-color" content="#1e3a2e">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="preload" as="image" href="hero.jpg">
+  <script>
+    // Already logged in on this device (for example the Android app reopening at "/"):
+    // skip the landing page and go straight to the app.
+    (function () {
+      try {
+        var token = localStorage.getItem("sp_token") || "";
+        var part = (token.split(".")[1] || "").replace(/-/g, "+").replace(/_/g, "/");
+        if (!part) return;
+        var claims = JSON.parse(atob(part + "=".repeat((4 - part.length % 4) % 4)));
+        if (claims.exp && claims.exp * 1000 <= Date.now()) return;
+        var role = (JSON.parse(localStorage.getItem("sp_user") || "null") || {}).role;
+        location.replace(role === "giver" ? "provider.html" : role === "seeker" ? "app.html" : "role.html");
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="home">
   <div class="wrap">

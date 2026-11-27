@@ -46,9 +46,9 @@ async function login(rawPhone, otp, extra) {
 }
 
 async function finishLogin(user) {
-  User.save(user);
   const token = Token.createUser(user, { role: "user" });
-  User.setToken(user, token);
+  User.addSession(user, token);
+  User.save(user);
   return { token, user: await profile(user) };
 }
 
@@ -112,7 +112,7 @@ async function profile(user) {
   };
 }
 
-async function updateProfile(user, body) {
+async function updateProfile(user, body, current) {
   if (body.phone != null && body.phone !== "") {
     const phone = phoneOf(body.phone);
     if (phoneError(phone)) throw Object.assign(new Error(phoneError(phone)), { status: 400 });
@@ -140,8 +140,7 @@ async function updateProfile(user, body) {
     if (!Array.isArray(user.roles)) user.roles = [];
     if (!user.roles.includes(body.role)) user.roles.push(body.role);
     token = Token.createUser(user, { role: body.role });
-    User.setRoleToken(user, body.role, token);
-    User.clearToken(user);
+    User.swapSession(user, current, token);
   }
   const lat = Number(body.lat);
   const lng = Number(body.lng);
@@ -154,11 +153,9 @@ async function updateProfile(user, body) {
   return out;
 }
 
+// Signs out this device only; other phones or browsers stay logged in.
 function logout(user, token) {
-  if (!user) return { ok: true };
-  const p = Token.claims(token);
-  if (p && (p.role === "seeker" || p.role === "giver")) User.clearRoleToken(user, p.role);
-  if (Token.same(user.token, token)) User.clearToken(user);
+  if (user) User.removeSession(user, token);
   return { ok: true };
 }
 

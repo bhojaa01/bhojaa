@@ -341,6 +341,17 @@ async function pickRole(next) {
 }
 
 async function pageLogin() {
+  // Already logged in on this device: skip the form and continue where the user left off.
+  if (SP.token() && SP.claims()) {
+    const want = SP.qs("want");
+    if (want === "seeker" || want === "giver") {
+      try { await pickRole(want); return; } catch {}
+      if (!SP.token()) return;
+    }
+    const r = role();
+    location.replace(r === "seeker" || r === "giver" ? home() : "role.html");
+    return;
+  }
   const msg = document.getElementById("msg");
   const phone = document.getElementById("phone");
   const otp = document.getElementById("otp");

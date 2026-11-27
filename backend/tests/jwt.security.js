@@ -61,7 +61,7 @@ test("login JWT is HS256 with user claims and 30-day exp", async () => {
 test("JWT is saved on the user document", async () => {
   const { token } = await loginPhone("9111111112");
   const row = User.findByPhone("9111111112");
-  assert.equal(row.token, token);
+  assert.ok(row.sessions.includes(token));
   assert.equal(Token.userIdOf(token), row._id);
 });
 
@@ -115,31 +115,63 @@ test("expired JWT is rejected", async () => {
   const { token } = await loginPhone("9111111117");
   const user = User.findByPhone("9111111117");
   const expired = Token.createUser(user, { exp: Math.floor(Date.now() / 1000) - 10 });
-  User.setToken(user, expired);
+  User.addSession(user, expired);
   const out = await call("GET", "/api/me", { token: expired });
   assert.equal(out.status, 401);
 });
 
-test("logout clears saved token and rejects it", async () => {
+test("logout signs out this device only", async () => {
   const { token } = await loginPhone("9111111118");
+  const user = User.findByPhone("9111111118");
+  const other = Token.createUser(user, { role: "user" });
+  User.addSession(user, other);
   const out = await call("POST", "/api/logout", { token, body: {} });
   assert.equal(out.status, 200);
-  assert.equal(User.findByPhone("9111111118").token, "");
-  const me = await call("GET", "/api/me", { token });
-  assert.equal(me.status, 401);
+  assert.ok(!User.findByPhone("9111111118").sessions.includes(token));
+  assert.equal((await call("GET", "/api/me", { token })).status, 401);
+  assert.equal((await call("GET", "/api/me", { token: other })).status, 200);
 });
 
-test("new login replaces saved token and old JWT fails", async () => {
+test("a second login keeps the first device signed in", async () => {
   const first = await loginPhone("9111111119");
   const user = User.findByPhone("9111111119");
-  const second = Token.createUser(user);
-  User.setToken(user, second);
+  const second = Token.createUser(user, { role: "user" });
+  User.addSession(user, second);
   assert.notEqual(first.token, second);
-  assert.equal(user.token, second);
-  const old = await call("GET", "/api/me", { token: first.token });
-  const next = await call("GET", "/api/me", { token: second });
-  assert.equal(old.status, 401);
-  assert.equal(next.status, 200);
+  assert.deepEqual(user.sessions, [first.token, second]);
+  assert.equal((await call("GET", "/api/me", { token: first.token })).status, 200);
+  assert.equal((await call("GET", "/api/me", { token: second })).status, 200);
+});
+
+test("old single-token user documents still log in, then move to sessions", async () => {
+  const { token } = await loginPhone("9111111121");
+  const user = User.findByPhone("9111111121");
+  const legacyRole = Token.createUser(user, { role: "seeker" });
+  const legacyPlain = Token.createUser(user, { role: "user" });
+  user.sessions = [];
+  user.tokens = { seeker: legacyRole };
+  user.token = legacyPlain;
+  User.save(user);
+  assert.equal((await call("GET", "/api/me", { token: legacyRole })).status, 200);
+  assert.equal((await call("GET", "/api/me", { token: legacyPlain })).status, 200);
+  assert.equal((await call("GET", "/api/me", { token })).status, 401);
+  const out = await call("POST", "/api/logout", { token: legacyPlain, body: {} });
+  assert.equal(out.status, 200);
+  const row = User.findByPhone("9111111121");
+  assert.deepEqual(row.sessions, [legacyRole]);
+  assert.equal(row.token, "");
+  assert.deepEqual(row.tokens, {});
+  assert.equal((await call("GET", "/api/me", { token: legacyRole })).status, 200);
+  assert.equal((await call("GET", "/api/me", { token: legacyPlain })).status, 401);
+});
+
+test("sessions are capped at ten per user", async () => {
+  const { token } = await loginPhone("9111111122");
+  const user = User.findByPhone("9111111122");
+  for (let i = 0; i < 12; i++) User.addSession(user, Token.createUser(user, { role: "user", n: i }));
+  assert.equal(user.sessions.length, 10);
+  assert.equal((await call("GET", "/api/me", { token })).status, 401);
+  assert.equal((await call("GET", "/api/me", { token: user.sessions[9] })).status, 200);
 });
 
 test("user JWT cannot access admin routes", async () => {
@@ -167,39 +199,46 @@ test("admin JWT cannot access user routes", async () => {
   assert.equal(Admin.findById(Token.claims(token).sub).token, token);
 });
 
-test("user dump does not leak JWT", () => {
+test("user dump does not leak JWTs", () => {
   const row = User.findByPhone("9111111112");
-  assert.ok(row.token);
+  assert.ok(row.sessions.length);
+  assert.equal(User.dump(row).sessions, undefined);
   assert.equal(User.dump(row).token, undefined);
   assert.equal(User.dump(row).tokens, undefined);
 });
 
-test("different roles keep both JWTs", async () => {
+test("picking a mode swaps this device's JWT and leaves other devices alone", async () => {
   const a = await loginPhone("9111111130");
+  const user = User.findByPhone("9111111130");
+  const other = Token.createUser(user, { role: "user" });
+  User.addSession(user, other);
   const seeker = await call("POST", "/api/me", { token: a.token, body: { role: "seeker" } });
   assert.equal(seeker.status, 200);
   assert.ok(seeker.data.token);
-  const user = User.findByPhone("9111111130");
-  const pending = Token.createUser(user, { role: "user" });
-  User.setToken(user, pending);
-  const giver = await call("POST", "/api/me", { token: pending, body: { role: "giver" } });
-  assert.equal(giver.status, 200);
+  assert.equal(Token.claims(seeker.data.token).role, "seeker");
   const row = User.findByPhone("9111111130");
-  assert.equal(row.tokens.seeker, seeker.data.token);
-  assert.equal(row.tokens.giver, giver.data.token);
+  assert.deepEqual(row.sessions, [other, seeker.data.token]);
+  assert.equal((await call("GET", "/api/me", { token: a.token })).status, 401);
+  assert.equal((await call("GET", "/api/me", { token: other })).status, 200);
   assert.equal((await call("GET", "/api/me", { token: seeker.data.token })).status, 200);
-  assert.equal((await call("GET", "/api/me", { token: giver.data.token })).status, 200);
 });
 
-test("same role login overwrites that JWT only", async () => {
+test("two devices can use the same mode at once", async () => {
   const a = await loginPhone("9111111131");
-  const first = await call("POST", "/api/me", { token: a.token, body: { role: "seeker" } });
   const user = User.findByPhone("9111111131");
-  const pending = Token.createUser(user, { role: "user" });
-  User.setToken(user, pending);
-  const second = await call("POST", "/api/me", { token: pending, body: { role: "seeker" } });
+  const other = Token.createUser(user, { role: "user" });
+  User.addSession(user, other);
+  const first = await call("POST", "/api/me", { token: a.token, body: { role: "seeker" } });
+  const second = await call("POST", "/api/me", { token: other, body: { role: "seeker" } });
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
   assert.notEqual(first.data.token, second.data.token);
-  assert.equal(User.findByPhone("9111111131").tokens.seeker, second.data.token);
-  assert.equal((await call("GET", "/api/me", { token: first.data.token })).status, 401);
+  assert.deepEqual(User.findByPhone("9111111131").sessions, [first.data.token, second.data.token]);
+  assert.equal((await call("GET", "/api/me", { token: first.data.token })).status, 200);
   assert.equal((await call("GET", "/api/me", { token: second.data.token })).status, 200);
+  const giver = await call("POST", "/api/me", { token: second.data.token, body: { role: "giver" } });
+  assert.equal(giver.status, 200);
+  assert.equal((await call("GET", "/api/me", { token: first.data.token })).status, 200);
+  assert.equal((await call("GET", "/api/me", { token: second.data.token })).status, 401);
+  assert.equal((await call("GET", "/api/me", { token: giver.data.token })).status, 200);
 });

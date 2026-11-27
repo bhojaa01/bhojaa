@@ -25,7 +25,7 @@ async function me(req, res) {
 }
 
 async function updateMe(req, res) {
-  try { json(res, 200, await authService.updateProfile(req.user, req.body)); }
+  try { json(res, 200, await authService.updateProfile(req.user, req.body, tokenOf(req))); }
   catch (e) { json(res, e.status || 500, { error: e.message }); }
 }
 
