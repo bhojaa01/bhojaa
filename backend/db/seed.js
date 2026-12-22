@@ -4,6 +4,8 @@ const catalog = require("./catalog");
 const home = require("../services/home.service");
 const Partner = require("../models/partner.model");
 const support = require("../services/support.service");
+const Listing = require("../models/listing.model");
+const config = require("../config");
 
 let done = false;
 
@@ -27,10 +29,22 @@ function seedCatalog() {
   });
 }
 
+// The old default photo showed meat, also on veg listings. Swap it wherever it was saved.
+function swapOldImage() {
+  [Category, Listing].forEach((model) => {
+    model.all().forEach((row) => {
+      if (row.image !== config.oldFoodImage) return;
+      row.image = config.foodImage;
+      model.save(row);
+    });
+  });
+}
+
 module.exports = function seed() {
   if (done) return;
   done = true;
   seedCatalog();
+  swapOldImage();
   home.ensure();
   support.ensure();
   seedPartners();

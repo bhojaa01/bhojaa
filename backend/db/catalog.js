@@ -109,7 +109,7 @@ module.exports = [
     slug: "other",
     names: { hi: "अन्य खाना", kn: "ಇತರ ಆಹಾರ", ta: "மற்ற உணவு", te: "ఇతర ఆహారం", ml: "മറ്റ് ഭക്ഷണം" },
     diet: "all",
-    image: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80",
+    image: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=1200&q=80",
     foods: ["Other leftover food"]
   }
 ];
