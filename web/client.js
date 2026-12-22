@@ -945,6 +945,8 @@ async function pageGive() {
       const list = (mine.listings || []).filter((l) => l.status !== "done" && l.status !== "expired" && l.status !== "inactive" && !(l.given > 0));
       const qBox = document.getElementById("q");
       const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      // Nothing to search until there is at least one listing.
+      if (qBox && qBox.parentElement) qBox.parentElement.classList.toggle("hide", !list.length);
       setText("stat-live", list.length);
       setText("stat-wait", list.reduce((n, l) => n + (l.waiting || 0), 0));
       let shown = PAGE;
