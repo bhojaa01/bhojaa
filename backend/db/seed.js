@@ -4,17 +4,23 @@ const catalog = require("./catalog");
 const home = require("../services/home.service");
 const Partner = require("../models/partner.model");
 const support = require("../services/support.service");
+const Listing = require("../models/listing.model");
+const config = require("../config");
 
 let done = false;
 
 function seedCatalog() {
   catalog.forEach((row) => {
     let cat = Category.findBySlug(row.slug);
-    if (!cat) cat = Category.create({ name: row.name, slug: row.slug, image: row.image, diet: row.diet || "all" });
+    if (!cat) cat = Category.create({ name: row.name, slug: row.slug, names: row.names, image: row.image, diet: row.diet || "all" });
     else {
       let ch = false;
       if (!cat.image && row.image) { cat.image = row.image; ch = true; }
       if (row.diet && cat.diet !== row.diet) { cat.diet = row.diet; ch = true; }
+      // Fill in missing translations only, so names edited in admin are kept.
+      Object.entries(row.names || {}).forEach(([l, v]) => {
+        if (!cat.names || !cat.names[l]) { cat.names = { ...(cat.names || {}), [l]: v }; ch = true; }
+      });
       if (ch) Category.save(cat);
     }
     (row.foods || []).forEach((name) => {
@@ -23,10 +29,22 @@ function seedCatalog() {
   });
 }
 
+// The old default photo showed meat, also on veg listings. Swap it wherever it was saved.
+function swapOldImage() {
+  [Category, Listing].forEach((model) => {
+    model.all().forEach((row) => {
+      if (row.image !== config.oldFoodImage) return;
+      row.image = config.foodImage;
+      model.save(row);
+    });
+  });
+}
+
 module.exports = function seed() {
   if (done) return;
   done = true;
   seedCatalog();
+  swapOldImage();
   home.ensure();
   support.ensure();
   seedPartners();

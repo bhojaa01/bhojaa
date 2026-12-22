@@ -10,6 +10,11 @@ function addCategory(req, res) {
   catch (e) { json(res, e.status || 500, { error: e.message }); }
 }
 
+function updateCategory(req, res) {
+  try { json(res, 200, adminService.updateCategory(req.params.id, req.body)); }
+  catch (e) { json(res, e.status || 500, { error: e.message }); }
+}
+
 function removeCategory(req, res) {
   try { json(res, 200, adminService.removeCategory(req.params.id)); }
   catch (e) { json(res, e.status || 500, { error: e.message }); }
@@ -35,4 +40,4 @@ function removePartner(req, res) {
   catch (e) { json(res, e.status || 500, { error: e.message }); }
 }
 
-module.exports = { data, addCategory, removeCategory, addPartner, updatePartner, togglePartner, removePartner };
+module.exports = { data, addCategory, updateCategory, removeCategory, addPartner, updatePartner, togglePartner, removePartner };

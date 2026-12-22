@@ -19,9 +19,11 @@
         <a href="mine.html">Mine</a>
       </nav>
     </div>
-    <h1 class="page-title">Need extra food</h1>
+    <div class="page-head">
+      <h1 class="page-title">Need extra food</h1>
+      <p class="page-sub">Free meals neighbors posted near you.</p>
+    </div>
     <input id="q" class="search-in" placeholder="Search extra food...">
-    <p class="section-label">Posted extra food</p>
     <div class="filters">
       <div class="filter">
         <span class="filter-label">Distance</span>
@@ -41,9 +43,10 @@
         </div>
       </div>
     </div>
-    <p class="filter-count" id="count"></p>
+    <h2 class="section-title">Posted extra food <span class="count hide" id="count"></span></h2>
     <div class="food-list" id="grid"></div>
   </div>
+  <script src="i18n.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

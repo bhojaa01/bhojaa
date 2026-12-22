@@ -10,9 +10,18 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body>
-  <div class="wrap doc" style="max-width:720px">
-    <p class="back"><a href="index.html">← Home</a></p>
-    <h1 class="page-title">Delete your Bhojaa account</h1>
+  <div class="wrap doc">
+    <div class="top">
+      <a class="logo" href="index.html"><img class="brand" src="logo.svg" alt=""> Bhojaa</a>
+      <div class="top-actions">
+        <button id="lang"></button>
+        <a class="ghost" href="login.html">Log in</a>
+      </div>
+    </div>
+    <div class="page-head">
+      <h1 class="page-title">Delete your Bhojaa account</h1>
+      <p class="page-sub">Delete it yourself in the app, or ask us to do it if you can't log in.</p>
+    </div>
     <div class="card hide" id="done"><div class="pad">
       <p><b>Your account has been deleted.</b> Your profile and everything linked to it have been removed. Thank you for sharing food with your neighbors.</p>
     </div></div>
@@ -40,5 +49,13 @@
     </div></div>
   </div>
   <script>if (new URLSearchParams(location.search).get("done")) document.getElementById("done").classList.remove("hide");</script>
+  <script src="i18n.js"></script>
+  <script>
+    trPicker(document.getElementById("lang"), (code) => {
+      trSetLang(code);
+      try { sessionStorage.setItem("sp_lang_pick", "1"); } catch {}
+      location.reload();
+    });
+  </script>
 </body>
 </html>

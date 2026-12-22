@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body data-page="need">
-  <div class="wrap" style="max-width:640px">
+  <div class="wrap">
     <div class="top">
       <div class="logo"><img class="brand" src="logo.svg" alt=""> Bhojaa</div>
       <nav class="nav">
@@ -19,7 +19,10 @@
         <a href="mine.html">Mine</a>
       </nav>
     </div>
-    <h1 class="page-title">Ask for food nearby</h1>
+    <div class="page-head">
+      <h1 class="page-title">Ask for food nearby</h1>
+      <p class="page-sub">Tell neighbors what you need. Givers nearby can accept.</p>
+    </div>
     <div class="card form-card"><div class="pad">
       <label>What do you need?</label>
       <input id="what" placeholder="Any tiffin or leftover meal">
@@ -40,6 +43,7 @@
       <button class="btn" type="button" id="post">Post request</button>
     </div></div>
   </div>
+  <script src="i18n.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

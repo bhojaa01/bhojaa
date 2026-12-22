@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 </head>
 <body data-page="profile">
-  <div class="wrap" style="max-width:560px">
+  <div class="wrap">
     <div class="top">
       <div class="logo"><img class="brand" src="logo.svg" alt=""> Bhojaa</div>
       <nav class="nav">
@@ -19,12 +19,17 @@
         <a class="on" href="profile.html">Account</a>
       </nav>
     </div>
+    <div class="page-head">
+      <h1 class="page-title" id="acct-title">Account</h1>
+      <p class="page-sub" id="acct-sub">Your details, language and settings.</p>
+    </div>
     <div class="card"><div class="pad">
       <div id="view">
         <div class="row">
           <h2 id="v-name">—</h2>
           <span class="badge" id="v-role"></span>
         </div>
+        <p class="muted name-hint hide" id="name-hint">Add your name so neighbors know who they're meeting.</p>
         <p class="kv" id="v-phone-row"><span>Phone</span><b id="v-phone"></b></p>
         <p class="kv hide" id="v-email-row"><span>Email</span><b id="v-email"></b></p>
         <p class="kv hide" id="v-contact-row"><span>Mobile</span><b id="v-contact"></b></p>
@@ -33,14 +38,17 @@
         <p class="kv"><span>State</span><b id="v-state"></b></p>
         <p class="kv"><span>Country</span><b id="v-country"></b></p>
         <p class="kv"><span>Location</span><b id="v-loc"></b></p>
-        <p class="row" style="margin-top:16px">
+        <p class="kv"><span>Language</span><button data-lang-pick data-lang-name></button></p>
+        <div class="acct-actions">
           <button class="btn" type="button" id="edit">Edit</button>
           <a class="ghost" href="role.html">Switch Give / Need</a>
-        </p>
+        </div>
         <a class="help-row" id="help-row" href="help.html"><span>Help &amp; support</span><span class="badge hide" id="help-new"></span><i aria-hidden="true">›</i></a>
-        <p style="margin-top:14px"><button class="ghost" type="button" id="out">Log out</button></p>
-        <p style="margin-top:22px"><button class="ghost" type="button" id="delete-account" style="color:var(--tomato)">Delete my account</button></p>
-        <p class="muted" style="font-size:.85rem">Permanently removes your profile, listings, requests, chats and history. <a href="delete-account.html">Learn more</a></p>
+        <div class="acct-end">
+          <button class="ghost" type="button" id="out">Log out</button>
+          <button class="btn-danger" type="button" id="delete-account">Delete my account</button>
+        </div>
+        <p class="muted" style="font-size:.85rem;margin-top:6px">Permanently removes your profile, listings, requests, chats and history. <a href="delete-account.html">Learn more</a></p>
       </div>
       <div id="form" class="hide">
         <div id="phone-wrap">
@@ -68,6 +76,7 @@
       </div>
     </div></div>
   </div>
+  <script src="i18n.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

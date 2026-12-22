@@ -1,7 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Malayalam:wght@400;600;700&display=swap");
 :root{
   --bg:#f3eee4;--paper:#fffaf2;--ink:#18241e;--soft:#5d6b63;--line:#e6dac8;
-  --forest:#1e3a2e;--font-display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;--font-body:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;--tomato:#d24c2c;--ok:#2d7a49;--warn:#b45309;
+  --forest:#1e3a2e;--font-display:"Bricolage Grotesque","Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam","Trebuchet MS",system-ui,sans-serif;--font-body:Figtree,"Noto Sans Devanagari","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Telugu","Noto Sans Malayalam",system-ui,-apple-system,"Segoe UI",sans-serif;--tomato:#d24c2c;--ok:#2d7a49;--warn:#b45309;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--font-body);background:var(--bg);color:var(--ink);line-height:1.45}
@@ -273,6 +273,18 @@ input[readonly]{background:#f3eee4;color:var(--soft)}
 .nav a:focus-visible,.back a:focus-visible{outline:2px solid var(--forest);outline-offset:2px;border-radius:8px}
 .logo .mode{font-family:var(--font-body);letter-spacing:0;font-size:.74rem;padding:4px 10px;background:var(--forest);color:#fff}
 .back{margin-bottom:18px}
+.lang-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lang-wrap{position:relative;display:inline-flex;flex:none}
+.top .logo{margin-right:auto}
+.lang-row-end{justify-content:flex-end}
+.lang-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;padding:0 9px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--forest);font-weight:600;cursor:pointer}
+.lang-btn svg{width:20px;height:20px;flex:none}
+.lang-btn:hover{border-color:var(--forest)}
+.lang-btn:focus-visible,.lang-menu button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+.lang-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;display:grid;gap:2px;min-width:170px;padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 32px #1e3a2e26}
+.lang-menu button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:10px;font-weight:600;color:var(--ink);cursor:pointer}
+.lang-menu button:hover{background:var(--bg)}
+.lang-menu button[aria-checked="true"]{background:var(--forest);color:#fff}
 .back a{color:var(--forest);font-weight:600}
 [data-page="login"] h1{margin:18px 0 6px;color:var(--forest)}
 [data-page="login"] .card{margin-top:20px}
@@ -401,3 +413,69 @@ input[readonly]{background:#f3eee4;color:var(--soft)}
   .give-hero{grid-template-columns:1fr 200px;align-items:center;padding:30px 28px}
   .give-stats{grid-template-columns:1fr}
 }
+/* Shared page layout: one width, one title block, one back link, three button levels */
+.wrap{max-width:720px}
+.page-head{display:grid;gap:4px;margin:4px 0 18px}
+.page-head .page-title{margin:0}
+.page-sub{color:var(--soft);max-width:60ch}
+.back-link{display:inline-flex;align-items:center;gap:6px;color:var(--forest);font-weight:600;margin:0 0 10px}
+.back-link:focus-visible{outline:2px solid var(--forest);outline-offset:2px;border-radius:8px}
+.section-title{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:1.15rem;color:var(--forest);margin:26px 0 12px}
+.section-title .count{min-width:24px;height:24px;padding:0 8px;border-radius:999px;background:#efe8dc;color:var(--soft);font-family:var(--font-body);font-size:.78rem;font-weight:700;display:inline-grid;place-items:center}
+.section-lead{color:var(--soft);margin:-6px 0 14px}
+.btn,.ghost,.btn-danger{display:inline-block;text-align:center;cursor:pointer;font-weight:700;line-height:1.3}
+.btn{padding:12px 20px}
+.ghost{padding:11px 18px;color:var(--forest)}
+.ghost:hover{border-color:var(--forest)}
+.btn-danger{border:0;background:none;color:var(--tomato);padding:10px 0}
+.btn-danger:hover{text-decoration:underline;text-underline-offset:3px}
+.btn-block{display:block;width:100%}
+.btn:focus-visible,.ghost:focus-visible,.btn-danger:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+.form-card{max-width:560px}
+.kv{align-items:center}
+/* Login and Choose share one centred entry layout */
+.entry{max-width:440px}
+.entry-head{display:grid;justify-items:center;gap:8px;text-align:center;margin:8px 0 22px}
+.entry-head .brand{width:56px;height:56px}
+.entry-head .entry-name{font-family:var(--font-display);font-weight:800;font-size:1.6rem;color:var(--forest);letter-spacing:-.02em}
+.entry-head h1{color:var(--forest);font-size:1.7rem;line-height:1.2;margin-top:10px}
+.entry-head p{color:var(--soft);max-width:36ch}
+.entry .lang-row{margin-bottom:6px}
+.role-page{padding-top:22px;text-align:left}
+.role-page .choice{margin-top:0}
+/* Give page header */
+.give-bar{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;margin:0 0 20px}
+.give-bar .btn{align-self:center}
+.give-bar .give-stats{display:flex;gap:10px;flex:1;min-width:240px}
+.give-bar .give-stats div{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.give-bar .give-stats b{display:block;font-family:var(--font-display);font-size:1.4rem;line-height:1.1;color:var(--forest)}
+.give-bar .give-stats span{font-size:.8rem;color:var(--soft)}
+/* Filter chips stay on one row and scroll sideways on small screens */
+.pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pills::-webkit-scrollbar{display:none}
+.pills button{flex:none}
+/* Listing details */
+.listing-photo{width:100%;height:auto!important;aspect-ratio:16/9;max-height:360px;object-fit:cover}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:14px 0 10px}
+.facts div{background:var(--bg);border-radius:14px;padding:10px 12px}
+.facts span{display:block;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--soft)}
+.facts b{font-size:1rem}
+.listing-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
+.listing-title h1{font-size:1.85rem;color:var(--forest)}
+/* Account */
+.acct-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.acct-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.name-hint{margin-top:6px;font-size:.9rem}
+/* Date picker: dim the page behind the open picker */
+body.picking::after{content:"";position:fixed;inset:0;background:#18241e59;z-index:35}
+/* Help: answers sit under the assistant, not at the far edge */
+.chat-chips{justify-content:flex-start;padding-left:38px}
+/* Info pages: same header as the landing page, one card layout */
+.doc .pad{gap:8px}
+.doc h2{font-size:1.2rem;color:var(--forest);margin-top:18px}
+.doc .pad > h2:first-child{margin-top:0}
+.doc ul,.doc ol{padding-left:1.3em;display:grid;gap:6px}
+.doc a{color:var(--forest);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.doc .top a{text-decoration:none}
+.top-actions{display:flex;align-items:center;gap:10px}
+.top .logo{color:var(--forest)}

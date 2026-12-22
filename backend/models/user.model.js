@@ -95,6 +95,7 @@ function dump(u) {
     profile: u.profile,
     role: u.role,
     roles: u.roles || [],
+    lang: u.lang || "",
     address: u.address,
     city: u.city || "",
     state: u.state || "",

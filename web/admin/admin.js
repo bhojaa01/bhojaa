@@ -139,6 +139,9 @@ function paintUsers() {
 const CAT_PAGE = 8;
 let catRows = [];
 let catPage = 1;
+let catEdit = "";
+// App languages besides English (see web/i18n.js). Empty names fall back to English.
+const CAT_LANGS = [["hi", "Hindi", "चावल और भोजन"], ["kn", "Kannada", "ಅನ್ನ ಮತ್ತು ಊಟ"], ["ta", "Tamil", "சாதம் & உணவு"], ["te", "Telugu", "అన్నం & భోజనం"], ["ml", "Malayalam", "ചോറും ഊണും"]];
 const OTP_PAGE = 10;
 let otpRows = [];
 let otpPage = 1;
@@ -196,9 +199,13 @@ function paintCats() {
     { label: "Image", cell: (r) => r.image ? '<img class="thumb" src="' + esc(r.image) + '" alt="">' : "" },
     { label: "Id", cell: (r) => esc(r.id) },
     { label: "Name", cell: (r) => esc(r.name) },
+    { label: "Translations", cell: (r) => {
+      const missing = CAT_LANGS.filter(([l]) => !(r.names || {})[l]).map(([, label]) => label);
+      return missing.length ? '<span class="badge warn">Missing: ' + esc(missing.join(", ")) + "</span>" : '<span class="badge">All languages</span>';
+    } },
     { label: "Diet", cell: (r) => esc(r.diet || "all") },
     { label: "Slug", cell: (r) => esc(r.slug) },
-    { label: "", cell: (r) => '<button type="button" class="ghost w" data-del-cat="' + esc(r.id) + '">Delete</button>' }
+    { label: "", cell: (r) => '<button type="button" class="ghost w" data-edit-cat="' + esc(r.id) + '">Edit</button> <button type="button" class="ghost w" data-del-cat="' + esc(r.id) + '">Delete</button>' }
   ], rows);
   const pager = document.getElementById("cat-pager");
   if (!pager) return;
@@ -270,7 +277,18 @@ function showCatForm(on) {
 function catDup(name) {
   const key = String(name || "").trim().toLowerCase();
   const slug = slugOf(name);
-  return catRows.some((c) => String(c.name || "").trim().toLowerCase() === key || String(c.slug) === slug);
+  return catRows.some((c) => c.id !== catEdit && (String(c.name || "").trim().toLowerCase() === key || (!catEdit && String(c.slug) === slug)));
+}
+
+function fillCatForm(r) {
+  catEdit = r ? r.id : "";
+  const names = (r && r.names) || {};
+  document.getElementById("cat-name").value = r ? r.name || "" : "";
+  const box = document.getElementById("cat-langs");
+  box.innerHTML = CAT_LANGS.map(([l, label, eg]) => '<label>' + label + ' name <span class="muted">(optional — English is shown if empty)</span></label>'
+    + '<input data-cat-lang="' + l + '" placeholder="' + esc(eg) + '" value="' + esc(names[l] || "") + '">').join("");
+  document.getElementById("cat-diet").value = r ? r.diet || "all" : "all";
+  document.getElementById("cat-image").value = r ? r.image || "" : "";
 }
 
 function showSection(name) {
@@ -890,11 +908,10 @@ if (partnersTable) partnersTable.onclick = async (e) => {
   } catch (err) { alert(err.message); }
 };
 const catOpen = document.getElementById("cat-open");
-if (catOpen) catOpen.onclick = () => showCatForm(true);
+if (catOpen) catOpen.onclick = () => { fillCatForm(null); showCatForm(true); };
 const catCancel = document.getElementById("cat-cancel");
 if (catCancel) catCancel.onclick = () => {
-  document.getElementById("cat-name").value = "";
-  document.getElementById("cat-image").value = "";
+  fillCatForm(null);
   showCatForm(false);
 };
 const catSave = document.getElementById("cat-save");
@@ -927,18 +944,19 @@ if (catSave) catSave.onclick = async () => {
     return;
   }
   try {
-    await api("/api/admin/categories", {
+    const editing = catEdit;
+    await api("/api/admin/categories" + (editing ? "/" + encodeURIComponent(editing) : ""), {
       body: {
         name,
+        names: Object.fromEntries([...document.querySelectorAll("[data-cat-lang]")].map((i) => [i.dataset.catLang, i.value.trim()])),
         diet: document.getElementById("cat-diet").value,
         image
       }
     });
-    nameEl.value = "";
-    imageEl.value = "";
+    fillCatForm(null);
     showCatForm(false);
     await load();
-    catPage = catPages();
+    if (!editing) catPage = catPages();
     paintCats();
   } catch (e) {
     msg.className = "err";
@@ -947,6 +965,13 @@ if (catSave) catSave.onclick = async () => {
 };
 const catsTable = document.getElementById("categories");
 if (catsTable) catsTable.onclick = async (e) => {
+  const ed = e.target.closest("[data-edit-cat]");
+  if (ed) {
+    fillCatForm(catRows.find((r) => r.id === ed.dataset.editCat) || null);
+    showCatForm(true);
+    document.getElementById("cat-form").scrollIntoView({ block: "start" });
+    return;
+  }
   const b = e.target.closest("[data-del-cat]");
   if (!b) return;
   try {
