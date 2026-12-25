@@ -109,6 +109,7 @@ async function profile(user) {
     roles: Array.isArray(user.roles) ? user.roles : [],
     // Empty until the person picks a language, so the app can tell "never chosen" from English.
     lang: config.langs.includes(user.lang) ? user.lang : "",
+    notify: User.notifyOf(user),
     lat: p.lat,
     lng: p.lng
   };
@@ -137,6 +138,13 @@ async function updateProfile(user, body, current) {
     user.profile.name = name;
   }
   if (body.lang != null && config.langs.includes(String(body.lang))) user.lang = String(body.lang);
+  if (body.notify && typeof body.notify === "object") {
+    const next = User.notifyOf(user);
+    ["activity", "news", "silent"].forEach((k) => {
+      if (typeof body.notify[k] === "boolean") next[k] = body.notify[k];
+    });
+    user.notify = next;
+  }
   let token;
   if (body.role === "seeker" || body.role === "giver") {
     user.role = body.role;

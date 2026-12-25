@@ -1,5 +1,6 @@
 const { NeedRequest, Order, User } = require("../models");
 const geo = require("./geo.service");
+const notifications = require("./notification.service");
 
 function view(item, who, now, here) {
   here = here || User.coords(who);
@@ -82,6 +83,7 @@ function offer(who, id, body) {
     providerId: who._id,
     status: "accepted"
   });
+  notifications.send(item.seekerId, "offer", { orderId: order._id, food: item.what, name: notifications.nameOf(who) });
   return { orderId: order._id, status: order.status };
 }
 

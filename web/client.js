@@ -102,6 +102,7 @@ const SP = {
     });
   },
   async logout() {
+    await Push.detach();
     try { await this.api("/api/logout", { body: {}, allow401: true }); } catch {}
     this.clearSession();
     location.href = "login.html";
@@ -334,6 +335,240 @@ function paintNav() {
   }
 }
 
+// Phone alerts (web push). They stay off until the server has its keys and the person allows notifications.
+const Push = {
+  ok: "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+  state() { return this.ok ? Notification.permission : "unsupported"; },
+  async key() {
+    try {
+      const k = sessionStorage.getItem("sp_push_key");
+      if (k != null) return k;
+    } catch {}
+    let key = "";
+    try { key = (await SP.api("/api/push/key", { allow401: true })).key || ""; } catch { return ""; }
+    try { sessionStorage.setItem("sp_push_key", key); } catch {}
+    return key;
+  },
+  bytes(key) {
+    const b = atob(key.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - key.length % 4) % 4));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  },
+  text(buf) {
+    return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  },
+  // Just after the browser starts, a first subscribe can hang without ever failing, while a later one works.
+  // So each try gets a time limit, and it is tried again.
+  async subscribe(reg, key) {
+    for (let i = 0; i < 3; i++) {
+      const sub = await Promise.race([
+        reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.bytes(key) }),
+        new Promise((done) => setTimeout(() => done(null), 8000))
+      ]);
+      if (sub) return sub;
+    }
+    throw new Error("Could not subscribe to alerts");
+  },
+  // Saves this device's subscription against the account that is logged in, or against nobody before login.
+  async sync() {
+    if (this.state() !== "granted") return false;
+    const key = await this.key();
+    if (!key) return false;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    // A subscription made with older server keys cannot be used any more.
+    if (sub && sub.options.applicationServerKey && this.text(sub.options.applicationServerKey) !== key) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await this.subscribe(reg, key);
+    const mark = sub.endpoint.slice(-16) + "|" + SP.token().slice(-16) + "|" + trLang();
+    try { if (sessionStorage.getItem("sp_push_sync") === mark) return true; } catch {}
+    await SP.api("/api/push/subscribe", { body: { subscription: sub.toJSON(), lang: trLang() }, allow401: true });
+    try { sessionStorage.setItem("sp_push_sync", mark); } catch {}
+    return true;
+  },
+  // Shows the browser's permission prompt. Returns "granted", "denied", "default" or "error".
+  async enable() {
+    if (!this.ok) return "denied";
+    const state = await Notification.requestPermission();
+    if (state !== "granted") return state;
+    try { return (await this.sync()) ? "granted" : "error"; } catch { return "error"; }
+  },
+  // On logout this device stops getting the account's alerts.
+  async detach() {
+    if (!this.ok) return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) await SP.api("/api/push/detach", { body: { endpoint: sub.endpoint }, allow401: true });
+      sessionStorage.removeItem("sp_push_sync");
+    } catch {}
+  }
+};
+
+const BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 004 0"/></svg>';
+
+// The "turn on alerts" box. Resolves to null when there is nothing to ask:
+// alerts are already on, not possible on this device, or not set up on the server.
+async function pushBox(where) {
+  if (!Push.ok || Push.state() === "granted" || !(await Push.key())) return null;
+  const box = document.createElement("div");
+  box.className = "push-card";
+  const blocked = `<p class="muted">${tr("Alerts are blocked. Allow notifications for Bhojaa in your phone or browser settings.")}</p>`;
+  const small = where === "bell" || where === "settings";
+  if (Push.state() === "denied") {
+    if (!small) return null;
+    box.innerHTML = blocked;
+    return box;
+  }
+  const why = where === "login"
+    ? tr("Know when free food is shared near you, even when Bhojaa is closed.")
+    : tr("Know right away when someone requests your food or accepts your request, even when Bhojaa is closed.");
+  box.innerHTML = `<span class="push-ico">${BELL_SVG}</span>
+    <div class="push-body"><b>${tr("Get alerts on your phone")}</b><p class="muted">${why}</p></div>
+    <div class="push-actions">
+      <button class="btn" type="button" data-on>${tr("Turn on")}</button>
+      ${small ? "" : `<button class="ghost" type="button" data-later>${tr("Not now")}</button>`}
+    </div>`;
+  box.querySelector("[data-on]").onclick = async (e) => {
+    e.stopPropagation();
+    const state = await Push.enable();
+    if (state === "granted") {
+      box.innerHTML = `<p class="ok">${tr("Alerts are on for this device.")}</p>`;
+      if (!small) setTimeout(() => box.remove(), 4000);
+    } else if (state === "denied") box.innerHTML = blocked;
+  };
+  const later = box.querySelector("[data-later]");
+  if (later) later.onclick = () => {
+    try { localStorage.setItem("sp_push_later", String(Date.now())); } catch {}
+    box.remove();
+  };
+  return box;
+}
+
+// Shows the box under the page header. After "Not now" it stays away for a week.
+async function pushCard(where) {
+  if (document.querySelector(".wrap > .push-card")) return;
+  let later = 0;
+  try { later = Number(localStorage.getItem("sp_push_later")) || 0; } catch {}
+  if (Date.now() - later < 7 * 24 * 3600 * 1000) return;
+  const anchor = document.querySelector(".top, .entry-head");
+  const box = anchor && await pushBox(where);
+  if (box) anchor.insertAdjacentElement("afterend", box);
+}
+
+// In the installed app (Play Store or home screen) alerts are asked for once, on first open, the way
+// other apps do. In a browser tab people use the "Turn on" button instead. Returns true when it asked.
+function autoAskPush() {
+  const inApp = matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://");
+  if (!inApp || !Push.ok || Push.state() !== "default") return false;
+  try {
+    if (localStorage.getItem("sp_push_auto")) return false;
+    localStorage.setItem("sp_push_auto", "1");
+  } catch { return false; }
+  Push.key().then((key) => { if (key) Push.enable(); }).catch(() => {});
+  return true;
+}
+
+// Called just before the redirect that follows posting or requesting food: the next page offers alerts.
+function askPushSoon() {
+  try { sessionStorage.setItem("sp_ask_push", "1"); } catch {}
+}
+
+const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// One notification as a sentence in the reader's language. The same English keys are used for push messages on the server.
+function bellText(n) {
+  const p = { name: n.name || tr("Neighbor"), food: n.food || "" };
+  if (n.type === "request") return tr("{name} requested your {food}", p);
+  if (n.type === "accepted") return tr("{name} accepted your request for {food}. The pickup address is ready.", p);
+  if (n.type === "declined") return tr("Your request for {food} was not accepted. It went to someone else.", p);
+  if (n.type === "collected") return tr("{name} marked {food} as collected", p);
+  if (n.type === "offer") return tr("{name} has food for your request: {food}. The pickup address is ready.", p);
+  if (n.type === "nearby") return tr("{name} posted {food} near you", p);
+  if (n.type === "support") return tr("Support replied to your question");
+  return "";
+}
+
+// The bell in the header: an unread count that refreshes on its own, and the list when opened.
+function paintBell() {
+  const top = document.querySelector(".top");
+  if (!top || top.querySelector(".bell-wrap")) return;
+  const wrap = document.createElement("div");
+  wrap.className = "bell-wrap";
+  wrap.innerHTML = `<button class="bell-btn" type="button" aria-label="${tr("Notifications")}" aria-haspopup="true" aria-expanded="false">
+      ${BELL_SVG}
+      <span class="bell-count hide"></span>
+    </button>
+    <div class="bell-panel hide" role="dialog" aria-label="${tr("Notifications")}">
+      <div class="bell-head">${tr("Notifications")}</div>
+      <div class="bell-push"></div>
+      <div class="bell-list"></div>
+    </div>`;
+  top.insertBefore(wrap, top.querySelector(".lang-wrap, [data-lang-pick]"));
+  const btn = wrap.querySelector(".bell-btn");
+  const panel = wrap.querySelector(".bell-panel");
+  const list = wrap.querySelector(".bell-list");
+  const count = wrap.querySelector(".bell-count");
+  const isOpen = () => !panel.classList.contains("hide");
+
+  function setCount(n) {
+    count.textContent = n > 9 ? "9+" : String(n);
+    count.classList.toggle("hide", !n);
+  }
+  async function refresh() {
+    if (document.hidden || isOpen() || !SP.token()) return;
+    try { setCount((await SP.api("/api/notifications/unread", { allow401: true })).count || 0); } catch {}
+  }
+  async function load() {
+    pushBox("bell").then((box) => wrap.querySelector(".bell-push").replaceChildren(...(box ? [box] : []))).catch(() => {});
+    list.innerHTML = `<p class="bell-empty muted">…</p>`;
+    try {
+      const data = await SP.api("/api/notifications");
+      // A message from the Bhojaa team carries its own title and text; the rest are built from their type.
+      const rows = (data.items || [])
+        .map((n) => ({ n, html: n.type === "admin" ? `<b class="bell-title">${escHtml(n.title)}</b>${escHtml(n.body)}` : escHtml(bellText(n)) }))
+        .filter((x) => x.html);
+      list.innerHTML = rows.length
+        ? rows.map(({ n, html }) => `<a class="bell-item${n.read ? "" : " is-new"}" href="${escHtml(n.link)}"${n.type === "admin" ? ` data-open="${escHtml(n.id)}"` : ""}>
+            <span class="bell-text">${html}</span>
+            <span class="bell-when">${escHtml(whenLine(n.at))}</span>
+          </a>`).join("")
+        : `<div class="bell-empty"><b>${tr("No notifications yet")}</b><p class="muted">${tr("Pickup requests and updates will show here.")}</p></div>`;
+      // Seeing the list counts as reading it; new ones stay highlighted until it is closed.
+      if (data.unread) SP.api("/api/notifications/read", { body: {} }).catch(() => {});
+      setCount(0);
+    } catch (e) {
+      list.innerHTML = `<p class="bell-empty err">${escHtml(e.message)}</p>`;
+    }
+  }
+  function open(on) {
+    panel.classList.toggle("hide", !on);
+    btn.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) load();
+  }
+  btn.addEventListener("click", (e) => { e.stopPropagation(); open(!isOpen()); });
+  // Tells the server a team message was opened. keepalive lets the request finish while the page changes.
+  list.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-open]");
+    if (!item) return;
+    fetch(SP.apiUrl + "/api/notifications/open", {
+      method: "POST",
+      keepalive: true,
+      headers: { Authorization: "Bearer " + SP.token(), "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.dataset.open })
+    }).catch(() => {});
+  });
+  document.addEventListener("click", (e) => { if (isOpen() && !wrap.contains(e.target)) open(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { open(false); btn.focus(); } });
+  document.addEventListener("visibilitychange", refresh);
+  setInterval(refresh, 30000);
+  refresh();
+  let ask = false;
+  try { ask = sessionStorage.getItem("sp_ask_push") === "1"; sessionStorage.removeItem("sp_ask_push"); } catch {}
+  if (ask) pushCard("app");
+}
+
 function requireMode(need) {
   if (!requireAuth()) return false;
   const r = role();
@@ -346,6 +581,7 @@ function requireMode(need) {
     return false;
   }
   paintNav();
+  paintBell();
   return true;
 }
 
@@ -734,6 +970,7 @@ async function pageListing() {
     if (btn) btn.onclick = async () => {
       try {
         const r = await SP.api("/api/listings/" + id + "/request", { body: {} });
+        askPushSoon();
         location.href = "order.html?id=" + r.orderId;
       } catch (e) {
         document.getElementById("msg").className = "err";
@@ -863,6 +1100,7 @@ function bindNeedOffers(root, msg, needs) {
           return;
         }
         const r = await SP.api("/api/needs/" + b.dataset.offer + "/offer", { body: { address } });
+        askPushSoon();
         location.href = "order.html?id=" + r.orderId;
       } catch (e) {
         if (msg) { msg.className = "err"; msg.textContent = e.message; }
@@ -892,6 +1130,7 @@ async function pageNeed() {
         untilAt: document.getElementById("when").value,
         ...pos
       }});
+      askPushSoon();
       location.href = "mine.html";
     } catch (e) { msg.className = "err"; msg.textContent = e.message; }
   };
@@ -946,6 +1185,7 @@ async function pageGive() {
         address: document.getElementById("address").value,
         ...pos
       }});
+      askPushSoon();
       location.href = "provider.html";
     } catch (e) { msg.className = "err"; msg.textContent = e.message; }
   };
@@ -1352,6 +1592,7 @@ async function pageOrder() {
 async function pageProfile() {
   if (!requireAuth()) return;
   paintNav();
+  paintBell();
   const view = document.getElementById("view");
   const form = document.getElementById("form");
   const phone = document.getElementById("phone");
@@ -1380,6 +1621,34 @@ async function pageProfile() {
     address.value = u.address || "";
     loc.textContent = tr("Location:") + " " + (placeLine(u) ? placeLine(u) + " · " : "") + locText(u);
   }
+  // Notification switches: each one saves as soon as it is changed.
+  const switches = { activity: document.getElementById("nt-activity"), news: document.getElementById("nt-news"), silent: document.getElementById("nt-silent") };
+  function paintNotify(u) {
+    const n = u.notify || {};
+    switches.activity.checked = n.activity !== false;
+    switches.news.checked = n.news !== false;
+    switches.silent.checked = n.silent === true;
+  }
+  Object.entries(switches).forEach(([key, el]) => {
+    el.onchange = async () => {
+      const note = document.getElementById("notify-msg");
+      note.textContent = "";
+      try {
+        const out = await SP.api("/api/me", { body: { notify: { [key]: el.checked } } });
+        me = { ...me, notify: out.notify };
+        SP.setSession(SP.token(), me);
+      } catch (e) {
+        el.checked = !el.checked;
+        note.textContent = e.message;
+      }
+    };
+  });
+  // Whether this phone or browser can show alerts at all, with a button to allow them.
+  const device = document.getElementById("notify-device");
+  pushBox("settings").then((box) => {
+    if (box) device.replaceChildren(box);
+    else if (Push.state() === "granted") device.innerHTML = `<p class="ok">${tr("Alerts are on for this device.")}</p>`;
+  }).catch(() => {});
   function showView(u) {
     me = u;
     document.getElementById("v-name").textContent = SP.person(u.name);
@@ -1398,6 +1667,7 @@ async function pageProfile() {
     document.getElementById("v-state").textContent = u.state || "—";
     document.getElementById("v-country").textContent = u.country || "—";
     document.getElementById("v-loc").textContent = locText(u);
+    paintNotify(u);
     form.classList.add("hide");
     view.classList.remove("hide");
   }
@@ -1471,6 +1741,7 @@ async function pageProfile() {
 async function pageHelp() {
   if (!requireAuth()) return;
   paintNav();
+  paintBell();
   const root = document.getElementById("root");
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1737,4 +2008,7 @@ bindLangPicker();
 if (!pushPickedLang()) refreshLang();
 if (page && pages[page]) pages[page]();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?api=" + encodeURIComponent(API)).catch(() => {});
+const askedPush = autoAskPush();
+if (page === "login" && !askedPush) pushCard("login");
+Push.sync().catch(() => {});

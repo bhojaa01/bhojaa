@@ -7,8 +7,18 @@ function requireAuth(req, res, next) {
   const id = p && p.kind === "user" ? p.sub : null;
   const user = id ? User.findById(id) : null;
   if (!user || !User.hasToken(user, t)) return json(res, 401, { error: "Login required" });
+  User.touch(user);
   const role = p.role === "seeker" || p.role === "giver" ? p.role : user.role;
   req.user = Object.assign({}, user, { role });
+  next();
+}
+
+// For routes that work with or without a login: sets req.user when the token is good.
+function optionalAuth(req, res, next) {
+  const t = tokenOf(req);
+  const p = Token.claims(t);
+  const user = p && p.kind === "user" && p.sub ? User.findById(p.sub) : null;
+  if (user && User.hasToken(user, t)) req.user = user;
   next();
 }
 
@@ -30,4 +40,4 @@ function requirePerm(section, level) {
   });
 }
 
-module.exports = { requireAuth, requireAdmin, requirePerm };
+module.exports = { requireAuth, optionalAuth, requireAdmin, requirePerm };

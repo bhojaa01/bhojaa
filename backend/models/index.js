@@ -12,5 +12,8 @@ const Admin = require("./admin.model");
 const Partner = require("./partner.model");
 const SupportTopic = require("./supportTopic.model");
 const SupportTicket = require("./supportTicket.model");
+const Notification = require("./notification.model");
+const PushSub = require("./pushSub.model");
+const Broadcast = require("./broadcast.model");
 
-module.exports = { User, Otp, Listing, NeedRequest, Order, Review, Report, Category, Food, Token, Admin, Partner, SupportTopic, SupportTicket };
+module.exports = { User, Otp, Listing, NeedRequest, Order, Review, Report, Category, Food, Token, Admin, Partner, SupportTopic, SupportTicket, Notification, PushSub, Broadcast };

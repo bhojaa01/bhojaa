@@ -104,7 +104,8 @@ function dump(u) {
     lat: p.lat,
     lng: p.lng,
     createdAt: u.createdAt,
-    updatedAt: u.updatedAt || u.createdAt
+    updatedAt: u.updatedAt || u.createdAt,
+    lastSeenAt: u.lastSeenAt || null
   };
 }
 
@@ -156,7 +157,7 @@ function hasToken(user, t) {
 }
 
 // Deletes the account and everything tied to it: listings, requests, orders,
-// reviews, reports, support chats and OTPs. Used for user-initiated account deletion.
+// reviews, reports, support chats, notifications, alert subscriptions and OTPs. Used for user-initiated account deletion.
 function remove(user) {
   const id = String(user._id);
   const drop = (c, test) => c.find(test).forEach((d) => c.deleteById(d._id));
@@ -168,6 +169,8 @@ function remove(user) {
   drop(db.need_requests, (n) => String(n.seekerId) === id);
   drop(db.reports, (r) => String(r.reporterId) === id);
   drop(db.support_tickets, (t) => String(t.userId) === id);
+  drop(db.notifications, (n) => String(n.userId) === id);
+  drop(db.push_subs, (s) => String(s.userId) === id);
   if (user.phone) drop(db.otps, (o) => o.phone === user.phone);
   db.users.deleteById(id);
 }
@@ -180,9 +183,21 @@ function size() {
   return db.users.size();
 }
 
+// Notification choices from the Account page. Alerts and team messages are on, and sound is on, until changed.
+function notifyOf(user) {
+  const n = (user && user.notify) || {};
+  return { activity: n.activity !== false, news: n.news !== false, silent: n.silent === true };
+}
+
+// Notes that the user is using the app, at most once an hour, without counting as a profile change.
+function touch(user) {
+  const last = new Date(user.lastSeenAt || 0).getTime() || 0;
+  if (Date.now() - last > 60 * 60 * 1000) db.users.updateById(user._id, { lastSeenAt: new Date() });
+}
+
 function save(user) {
   user.updatedAt = new Date();
   return db.users.save(user);
 }
 
-module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, sessionsOf, addSession, removeSession, swapSession, hasToken };
+module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, touch, notifyOf, sessionsOf, addSession, removeSession, swapSession, hasToken };

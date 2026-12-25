@@ -20,7 +20,7 @@ function check(pass, stored) {
 
 // Admin menu sections a staff member can be given "read" or "write" access to.
 // "staff" (managing admins) is super admin only and never configurable.
-const SECTIONS = ["home", "visits", "support", "support_topics", "users", "listings", "need_requests", "orders", "reviews", "reports", "categories", "partners", "otps"];
+const SECTIONS = ["home", "visits", "messages", "support", "support_topics", "users", "listings", "need_requests", "orders", "reviews", "reports", "categories", "partners", "otps"];
 const LEVELS = { none: 0, read: 1, write: 2 };
 
 // Rows created before roles existed have no role and keep full access.

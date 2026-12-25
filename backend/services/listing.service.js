@@ -2,6 +2,7 @@ const config = require("../config");
 const { Listing, Order, Category, User } = require("../models");
 const geo = require("./geo.service");
 const { langOf, named } = require("../utils/lang");
+const notifications = require("./notification.service");
 
 function catRow(item) {
   return (item.categoryId && Category.findById(item.categoryId)) || Category.findBySlug(item.category) || null;
@@ -119,6 +120,7 @@ async function create(who, body) {
     image: cat.image || config.foodImage,
     status: "open"
   });
+  notifications.newListing(item, who);
   return { ok: true, id: item._id };
 }
 
@@ -154,6 +156,7 @@ function request(who, id) {
       providerId: item.providerId,
       status: "requested"
     });
+    notifications.send(item.providerId, "request", { listingId: item._id, orderId: order._id, food: item.name, name: notifications.nameOf(who) });
   }
   return { orderId: order._id, status: order.status };
 }

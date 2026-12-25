@@ -11,6 +11,7 @@ const LABELS = {
   reports: "Reports",
   home: "Home page",
   visits: "Visitors",
+  messages: "Messages",
   support: "Open support",
   support_topics: "Support questions",
   categories: "Categories",
@@ -291,11 +292,20 @@ function fillCatForm(r) {
   document.getElementById("cat-image").value = r ? r.image || "" : "";
 }
 
-function showSection(name) {
+function setSubMenu(open) {
+  document.querySelectorAll(".menu-sub").forEach((b) => b.classList.toggle("shut", !open));
+  const top = document.querySelector('.menu-item[data-section="messages"]:not(.menu-sub)');
+  if (top) top.classList.toggle("open", open);
+}
+
+function showSection(name, sub) {
   if (typeof canSee === "function" && !canSee(name)) name = "overview";
   document.querySelectorAll(".menu-item").forEach((b) => b.classList.toggle("on", b.dataset.section === name));
+  setSubMenu(name === "messages");
+  if (name === "messages") showBcView(sub);
   document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hide", p.dataset.panel !== name));
   if (name === "visits") loadVisits().catch(() => {});
+  if (name === "messages") loadMessages().catch(() => {});
   if (name === "support") loadSupport().catch(() => {});
   if (name === "support_topics") loadTopics().catch(() => {});
 }
@@ -534,6 +544,154 @@ document.getElementById("visit-toggle").onclick = async () => {
   }
 };
 
+// Messages has two views under its menu item: the dashboard (who can be reached, and every
+// sent message with how many opened it) and the form that sends a notification.
+const BC_GROUPS = [
+  ["all", "Everyone"],
+  ["guests", "Not logged in (phones with alerts on)"],
+  ["inactive7", "Logged in, but away 7 days or more"],
+  ["inactive14", "Logged in, but away 14 days or more"],
+  ["inactive30", "Logged in, but away 30 days or more"]
+];
+const BC_PAGE = 10;
+let bcData = null;
+let bcTimer = null;
+let bcPage = 1;
+let bcSort = { key: "at", dir: -1 };
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+const bcGroupKey = (m) => (m.audience === "inactive" ? "inactive" + m.days : m.audience);
+const bcGroupLabel = (m) => (BC_GROUPS.find(([k]) => k === bcGroupKey(m)) || [0, bcGroupKey(m)])[1];
+const bcRate = (m) => (m.reach ? Math.round(m.opened * 100 / m.reach) : 0);
+const bcCols = [
+  { sort: "at", newestFirst: true, label: "When", val: (r) => new Date(r.at || 0).getTime() || 0, cell: (r) => esc(when(r.at)) },
+  { label: "Sent to", cell: (r) => esc(bcGroupLabel(r)) },
+  { label: "Message", cell: (r) => '<div class="bc-text"><b>' + esc(r.title) + "</b><br>" + esc(r.body) + "</div>" },
+  { sort: "reach", newestFirst: true, label: "Reached", val: (r) => r.reach, cell: (r) => r.status === "sending" ? badge("sending") : esc(plural(r.reach, "person", "people")) },
+  { label: "Phone alerts", cell: (r) => esc(r.devices ? r.delivered + " of " + r.devices + " delivered" : "None") },
+  { sort: "opened", newestFirst: true, label: "Opened", val: (r) => r.opened, cell: (r) => esc(r.opened) },
+  { sort: "rate", newestFirst: true, label: "Open rate", val: bcRate, cell: (r) => esc(r.reach ? bcRate(r) + "%" : "") },
+  { label: "Sent by", cell: (r) => esc(r.by) }
+];
+
+function showBcView(sub) {
+  const view = sub === "send" && canWrite("messages") ? "send" : "dashboard";
+  document.querySelectorAll("[data-bc-view]").forEach((v) => v.classList.toggle("hide", v.dataset.bcView !== view));
+  // The parent item stays marked; the sub item shows which of the two views is open.
+  document.querySelectorAll(".menu-sub[data-sub]").forEach((b) => b.classList.toggle("on", b.dataset.sub === view));
+  if (view === "send") {
+    document.getElementById("bc-note").textContent = "";
+    document.getElementById("bc-done").textContent = "";
+  }
+}
+
+function paintReach() {
+  const el = document.getElementById("bc-reach");
+  const key = document.getElementById("bc-to").value;
+  const g = bcData && bcData.stats.groups[key];
+  if (!g) { el.textContent = ""; return; }
+  const phones = bcData.pushOn ? g.phones : 0;
+  el.textContent = key === "guests"
+    ? plural(phones, "phone", "phones") + " will get an alert. Only phones where someone turned alerts on can be reached; a phone that never allowed alerts cannot."
+    : plural(g.people, "person", "people") + " will see it in the app’s bell. " + plural(phones, "phone", "phones") + " will also get an alert.";
+}
+
+// The sent-messages list: search, group and date filters, totals for what is shown, sorting and pages.
+function paintMessages() {
+  if (!bcData) return;
+  const q = document.getElementById("bc-q").value.trim().toLowerCase();
+  const group = document.getElementById("bc-group").value;
+  const days = Number(document.getElementById("bc-range").value) || 0;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const since = days ? start.getTime() - (days - 1) * 86400000 : 0;
+  const col = bcCols.find((c) => c.sort === bcSort.key);
+  const rows = bcData.messages
+    .filter((m) => !q || [m.title, m.body, m.by].join(" ").toLowerCase().includes(q))
+    .filter((m) => !group || bcGroupKey(m) === group)
+    .filter((m) => !since || new Date(m.at).getTime() >= since)
+    .sort((a, b) => (col.val(a) - col.val(b)) * bcSort.dir);
+  const reach = rows.reduce((n, m) => n + m.reach, 0);
+  const opened = rows.reduce((n, m) => n + m.opened, 0);
+  document.getElementById("bc-totals").innerHTML = [
+    [rows.length, "Messages"],
+    [reach, "People reached"],
+    [opened, "Opened"],
+    [reach ? Math.round(opened * 100 / reach) + "%" : "—", "Open rate"]
+  ].map(([v, k]) => `<div class="stat stat-static"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  const pages = Math.max(1, Math.ceil(rows.length / BC_PAGE));
+  bcPage = Math.min(Math.max(1, bcPage), pages);
+  const el = document.getElementById("bc-table");
+  table(el, bcCols, rows.slice((bcPage - 1) * BC_PAGE, bcPage * BC_PAGE));
+  sortHeads(el, bcCols, bcSort, (s) => { bcSort = s; bcPage = 1; paintMessages(); });
+  const all = bcData.messages.length;
+  document.getElementById("bc-pager").innerHTML = pagerHtml("bc", bcPage, pages, rows.length + (rows.length !== all ? " of " + all : "") + (all === 1 ? " message" : " messages"));
+  document.getElementById("bc-prev").onclick = () => { bcPage -= 1; paintMessages(); };
+  document.getElementById("bc-next").onclick = () => { bcPage += 1; paintMessages(); };
+}
+
+async function loadMessages() {
+  clearTimeout(bcTimer);
+  const d = await api("/api/admin/messages");
+  bcData = d;
+  const s = d.stats;
+  document.querySelectorAll(".bc-push-off").forEach((el) => el.classList.toggle("hide", d.pushOn));
+  document.getElementById("bc-stats").innerHTML = [
+    [s.users, "Users"],
+    [s.active7, "Used the app in the last 7 days"],
+    [s.groups.inactive7.people, "Away 7 days or more"],
+    [s.groups.inactive30.people, "Away 30 days or more"],
+    [s.phones, "Phones with alerts on"],
+    [s.guestPhones, "Phones with alerts on, not logged in"],
+    [s.newsOff, "Turned off messages from Bhojaa"]
+  ].map(([v, k]) => `<div class="stat stat-static"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  const options = BC_GROUPS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join("");
+  const to = document.getElementById("bc-to");
+  const filter = document.getElementById("bc-group");
+  const picked = [to.value, filter.value];
+  to.innerHTML = options;
+  filter.innerHTML = '<option value="">All groups</option>' + options;
+  if (picked[0]) to.value = picked[0];
+  filter.value = picked[1] || "";
+  paintReach();
+  paintMessages();
+  // Numbers keep changing while alerts go out, and later as people open the message.
+  if (d.messages.some((m) => m.status === "sending")) bcTimer = setTimeout(() => loadMessages().catch(() => {}), 3000);
+}
+["bc-q", "bc-group", "bc-range"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", () => { bcPage = 1; paintMessages(); });
+});
+document.getElementById("bc-to").addEventListener("input", paintReach);
+document.getElementById("bc-new").onclick = () => showSection("messages", "send");
+document.getElementById("bc-send").onclick = async () => {
+  const note = document.getElementById("bc-note");
+  const key = document.getElementById("bc-to").value;
+  const title = document.getElementById("bc-title").value.trim();
+  const body = document.getElementById("bc-body").value.trim();
+  const days = key.startsWith("inactive") ? Number(key.slice(8)) : 0;
+  note.className = "err";
+  if (title.length < 3) { note.textContent = "Write a title."; return; }
+  if (body.length < 5) { note.textContent = "Write the message."; return; }
+  const label = (BC_GROUPS.find(([k]) => k === key) || ["", key])[1];
+  if (!confirm("Send “" + title + "” to: " + label + "?\n\nA sent message cannot be taken back.")) return;
+  const btn = document.getElementById("bc-send");
+  btn.disabled = true;
+  try {
+    await api("/api/admin/messages", { body: { audience: days ? "inactive" : key, days, title, body, link: document.getElementById("bc-link").value } });
+    document.getElementById("bc-title").value = "";
+    document.getElementById("bc-body").value = "";
+    // Back to the dashboard, where the new message is the first row.
+    ["bc-q", "bc-group", "bc-range"].forEach((id) => { document.getElementById(id).value = ""; });
+    bcSort = { key: "at", dir: -1 };
+    bcPage = 1;
+    showBcView("dashboard");
+    document.getElementById("bc-done").textContent = "Sent “" + title + "”.";
+    await loadMessages();
+  } catch (e) {
+    note.textContent = e.message;
+  }
+  btn.disabled = false;
+};
+
 async function load() {
   await loadMe();
   const data = await api("/api/admin/data");
@@ -648,6 +806,7 @@ async function loadMe() {
   who.textContent = (ME.name ? ME.name + " (" + ME.username + ")" : ME.username) + " · " + (ME.role === "super" ? "Super admin" : "Staff");
   who.classList.remove("hide");
   document.querySelectorAll(".menu-item[data-section]").forEach((b) => b.classList.toggle("hide", !canSee(b.dataset.section)));
+  document.querySelectorAll('.menu-sub[data-sub="send"]').forEach((b) => b.classList.toggle("hide", !canWrite("messages")));
   document.querySelectorAll(".panel[data-panel]").forEach((p) => {
     const s = p.dataset.panel;
     const ro = s !== "overview" && canSee(s) && !canWrite(s);
@@ -767,6 +926,7 @@ document.getElementById("refresh").onclick = () => load()
   .then(() => {
     const on = (n) => !document.querySelector('[data-panel="' + n + '"]').classList.contains("hide");
     if (on("visits")) return loadVisits();
+    if (on("messages")) return loadMessages();
     if (on("support")) return loadSupport();
     if (on("support_topics")) return loadTopics();
   })
@@ -1036,7 +1196,14 @@ document.getElementById("out").onclick = () => {
 });
 document.getElementById("menu").onclick = (e) => {
   const btn = e.target.closest("[data-section]");
-  if (btn) showSection(btn.dataset.section);
+  if (!btn) return;
+  // Messages only opens or closes its sub-menu; the page changes when a sub item is picked.
+  if (btn.dataset.section === "messages" && !btn.dataset.sub) {
+    const subs = [...document.querySelectorAll(".menu-sub")];
+    setSubMenu(subs.every((b) => b.classList.contains("shut")));
+    return;
+  }
+  showSection(btn.dataset.section, btn.dataset.sub);
 };
 document.getElementById("stats").onclick = (e) => {
   const btn = e.target.closest("[data-section]");

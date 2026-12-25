@@ -14,10 +14,16 @@ module.exports = {
   kapsoTemplate: process.env.KAPSO_OTP_TEMPLATE || "",
   kapsoLang: process.env.KAPSO_OTP_LANG || "en",
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
+  // Web push keys. Make a pair with: npx web-push generate-vapid-keys
+  vapidPublic: process.env.VAPID_PUBLIC_KEY || "",
+  vapidPrivate: process.env.VAPID_PRIVATE_KEY || "",
+  vapidSubject: process.env.VAPID_SUBJECT || "mailto:bhojaa01@gmail.com",
   adminUser: process.env.ADMIN_USER || "admin",
   adminPass: process.env.ADMIN_PASS || "1234",
   // First entry is the default. Must match TR_LANGS in web/i18n.js.
   langs: ["en", "hi", "kn", "ta", "te", "ml"],
+  // A seeker with an open need this close to a new listing is told about it.
+  notifyKm: 5,
   defaultLocation: { lat: 12.9352, lng: 77.6245 },
   // Shown when a category has no photo of its own. Keep it vegetarian: it appears on veg listings too.
   foodImage: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=1200&q=80",
