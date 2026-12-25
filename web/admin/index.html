@@ -33,6 +33,8 @@
         <button type="button" class="menu-item" data-section="home">Home page</button>
         <button type="button" class="menu-item" data-section="visits">Visitors</button>
         <button type="button" class="menu-item" data-section="messages">Messages</button>
+        <button type="button" class="menu-item menu-sub" data-section="messages" data-sub="dashboard">Dashboard</button>
+        <button type="button" class="menu-item menu-sub" data-section="messages" data-sub="send">Send notification</button>
         <button type="button" class="menu-item" data-section="support">Support inbox</button>
         <button type="button" class="menu-item" data-section="support_topics">Support questions</button>
         <button type="button" class="menu-item" data-section="users">Users</button>
@@ -146,32 +148,55 @@
           <div class="pager" id="visit-pager"></div>
         </section>
         <section class="panel hide" data-panel="messages">
-          <h2>Messages</h2>
-          <p class="muted intro">Send one message to a group of people. It shows in the app’s bell, and as a phone alert for everyone who turned alerts on. People who turned off “Messages from Bhojaa” in their account are left out. The table below shows how many opened it.</p>
-          <p id="bc-push-off" class="ro-note hide">Phone alerts are not set up on the server yet, so messages show only in the app’s bell.</p>
-          <div class="stats" id="bc-stats"></div>
-          <h3 class="sub-head w">New message</h3>
-          <div class="card w" style="margin-bottom:14px"><div class="pad">
-            <label for="bc-to">Send to</label>
-            <select id="bc-to"></select>
-            <p id="bc-reach" class="muted"></p>
-            <label for="bc-title">Title <span class="muted">(up to 60 characters)</span></label>
-            <input id="bc-title" maxlength="60" placeholder="Free food near you today">
-            <label for="bc-body">Message <span class="muted">(up to 200 characters)</span></label>
-            <textarea id="bc-body" rows="3" maxlength="200" placeholder="Neighbors shared fresh meals this evening. Open Bhojaa to see what is close to you."></textarea>
-            <label for="bc-link">When tapped, open</label>
-            <select id="bc-link">
-              <option value="app">The app</option>
-              <option value="nearby">Food nearby (Need mode)</option>
-              <option value="give">Give food (Give mode)</option>
-            </select>
-            <p id="bc-note" class="muted"></p>
-            <p class="row" style="margin-top:8px">
-              <button class="btn" type="button" id="bc-send">Send message</button>
-            </p>
-          </div></div>
-          <h3 class="sub-head">Sent messages</h3>
-          <div class="table-wrap"><table id="bc-table"></table></div>
+          <div data-bc-view="dashboard">
+            <div class="panel-head">
+              <h2>Messages dashboard</h2>
+              <button class="btn w" type="button" id="bc-new">Send notification</button>
+            </div>
+            <p class="muted intro">Who you can reach, and how each message you sent did.</p>
+            <p class="ro-note hide bc-push-off">Phone alerts are not set up on the server yet, so messages show only in the app’s bell.</p>
+            <p id="bc-done" class="ok"></p>
+            <h3 class="sub-head">Who you can reach</h3>
+            <div class="stats" id="bc-stats"></div>
+            <h3 class="sub-head">Sent messages</h3>
+            <div class="list-tools">
+              <input id="bc-q" type="search" placeholder="Search title, message or sender…" aria-label="Search sent messages">
+              <select id="bc-group" aria-label="Sent to"></select>
+              <select id="bc-range" aria-label="When">
+                <option value="">All time</option>
+                <option value="1">Today</option>
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+              </select>
+            </div>
+            <div class="stats bc-totals" id="bc-totals"></div>
+            <div class="table-wrap"><table id="bc-table"></table></div>
+            <div class="pager" id="bc-pager"></div>
+          </div>
+          <div data-bc-view="send" class="hide">
+            <h2>Send notification</h2>
+            <p class="muted intro">Send one message to a group of people. It shows in the app’s bell, and as a phone alert for everyone who turned alerts on. People who turned off “Messages from Bhojaa” in their account are left out.</p>
+            <p class="ro-note hide bc-push-off">Phone alerts are not set up on the server yet, so messages show only in the app’s bell.</p>
+            <div class="card w" style="margin-bottom:14px"><div class="pad">
+              <label for="bc-to">Send to</label>
+              <select id="bc-to"></select>
+              <p id="bc-reach" class="muted"></p>
+              <label for="bc-title">Title <span class="muted">(up to 60 characters)</span></label>
+              <input id="bc-title" maxlength="60" placeholder="Free food near you today">
+              <label for="bc-body">Message <span class="muted">(up to 200 characters)</span></label>
+              <textarea id="bc-body" rows="3" maxlength="200" placeholder="Neighbors shared fresh meals this evening. Open Bhojaa to see what is close to you."></textarea>
+              <label for="bc-link">When tapped, open</label>
+              <select id="bc-link">
+                <option value="app">The app</option>
+                <option value="nearby">Food nearby (Need mode)</option>
+                <option value="give">Give food (Give mode)</option>
+              </select>
+              <p id="bc-note" class="muted"></p>
+              <p class="row" style="margin-top:8px">
+                <button class="btn" type="button" id="bc-send">Send message</button>
+              </p>
+            </div></div>
+          </div>
         </section>
         <section class="panel hide" data-panel="support">
           <h2>Support inbox</h2>

@@ -114,3 +114,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .icon-btn[disabled]{opacity:.35;cursor:default}
 .ghost.danger{border-color:var(--tomato);color:var(--tomato)}
 .bc-text{white-space:normal;min-width:200px;max-width:300px}
+.menu-sub{margin-left:14px;padding:7px 12px;font-size:.92rem;border-left:2px solid var(--line);border-radius:0 12px 12px 0}
+.menu-sub.on{background:#e8f4ea;color:var(--forest);border-left-color:var(--forest)}
+.bc-totals{margin:10px 0 12px}
+@media (max-width:800px){
+  .menu-sub{margin-left:0;border-left:0;border-radius:999px;padding:8px 14px}
+}
