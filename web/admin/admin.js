@@ -292,10 +292,16 @@ function fillCatForm(r) {
   document.getElementById("cat-image").value = r ? r.image || "" : "";
 }
 
+function setSubMenu(open) {
+  document.querySelectorAll(".menu-sub").forEach((b) => b.classList.toggle("shut", !open));
+  const top = document.querySelector('.menu-item[data-section="messages"]:not(.menu-sub)');
+  if (top) top.classList.toggle("open", open);
+}
+
 function showSection(name, sub) {
   if (typeof canSee === "function" && !canSee(name)) name = "overview";
   document.querySelectorAll(".menu-item").forEach((b) => b.classList.toggle("on", b.dataset.section === name));
-  document.querySelectorAll(".menu-sub").forEach((b) => b.classList.toggle("shut", b.dataset.section !== name));
+  setSubMenu(name === "messages");
   if (name === "messages") showBcView(sub);
   document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hide", p.dataset.panel !== name));
   if (name === "visits") loadVisits().catch(() => {});
@@ -1190,7 +1196,14 @@ document.getElementById("out").onclick = () => {
 });
 document.getElementById("menu").onclick = (e) => {
   const btn = e.target.closest("[data-section]");
-  if (btn) showSection(btn.dataset.section, btn.dataset.sub);
+  if (!btn) return;
+  // Messages only opens or closes its sub-menu; the page changes when a sub item is picked.
+  if (btn.dataset.section === "messages" && !btn.dataset.sub) {
+    const subs = [...document.querySelectorAll(".menu-sub")];
+    setSubMenu(subs.every((b) => b.classList.contains("shut")));
+    return;
+  }
+  showSection(btn.dataset.section, btn.dataset.sub);
 };
 document.getElementById("stats").onclick = (e) => {
   const btn = e.target.closest("[data-section]");
