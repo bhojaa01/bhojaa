@@ -14,6 +14,10 @@ module.exports = {
   kapsoTemplate: process.env.KAPSO_OTP_TEMPLATE || "",
   kapsoLang: process.env.KAPSO_OTP_LANG || "en",
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
+  // Web push keys. Make a pair with: npx web-push generate-vapid-keys
+  vapidPublic: process.env.VAPID_PUBLIC_KEY || "",
+  vapidPrivate: process.env.VAPID_PRIVATE_KEY || "",
+  vapidSubject: process.env.VAPID_SUBJECT || "mailto:bhojaa01@gmail.com",
   adminUser: process.env.ADMIN_USER || "admin",
   adminPass: process.env.ADMIN_PASS || "1234",
   // First entry is the default. Must match TR_LANGS in web/i18n.js.

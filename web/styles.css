@@ -500,3 +500,12 @@ body.picking::after{content:"";position:fixed;inset:0;background:#18241e59;z-ind
 @media(max-width:599px){
   .bell-panel{position:fixed;left:12px;right:12px;top:70px;width:auto}
 }
+.push-card{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.push-card p{font-size:.9rem}
+.push-ico{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#e8f4ea;color:var(--ok)}
+.push-ico svg{width:20px;height:20px}
+.push-body{flex:1 1 220px;min-width:0}
+.push-body b{font-family:var(--font-display);color:var(--forest)}
+.push-actions{display:flex;gap:8px;flex:none}
+.bell-push .push-card{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:#fff}
+.bell-push .push-ico{display:none}

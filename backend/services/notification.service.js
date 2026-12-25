@@ -1,6 +1,19 @@
 const config = require("../config");
 const { Notification, Listing, NeedRequest, User } = require("../models");
 const geo = require("./geo.service");
+const push = require("./push.service");
+const { tr } = require("../utils/text");
+
+// English wording per type; also the translation keys. web/client.js shows the same sentences in the bell.
+const TEXT = {
+  request: "{name} requested your {food}",
+  accepted: "{name} accepted your request for {food}. The pickup address is ready.",
+  declined: "Your request for {food} was not accepted. It went to someone else.",
+  collected: "{name} marked {food} as collected",
+  offer: "{name} has food for your request: {food}. The pickup address is ready.",
+  nearby: "{name} posted {food} near you",
+  support: "Support replied to your question"
+};
 
 // What each notification opens when tapped.
 function linkOf(n) {
@@ -35,11 +48,21 @@ function view(n, who) {
   };
 }
 
-// Saves a notification for one user. Never throws: a failed notification must not undo the action that caused it.
+// The notification as one sentence in `lang`, for a push message.
+function textOf(n, who, lang) {
+  const key = TEXT[n.type];
+  if (!key) return "";
+  return tr(key, lang, { name: (n.data && n.data.name) || tr("Neighbor", lang), food: foodOf(n, who) });
+}
+
+// Saves a notification for one user and pushes it to their devices.
+// Never throws: a failed notification must not undo the action that caused it.
 function send(userId, type, data) {
   if (!userId) return null;
   try {
-    return Notification.create({ userId, type, data });
+    const row = Notification.create({ userId, type, data });
+    push.toUser(userId, (lang, user) => ({ title: "Bhojaa", body: textOf(row, user, lang), url: linkOf(row), tag: row._id })).catch(() => {});
+    return row;
   } catch (e) {
     console.log("notify", type, e.message);
     return null;
@@ -77,4 +100,4 @@ function read(who, body) {
   return unread(who);
 }
 
-module.exports = { send, newListing, nameOf, list, unread, read };
+module.exports = { TEXT, send, newListing, nameOf, list, unread, read };

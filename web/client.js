@@ -102,6 +102,7 @@ const SP = {
     });
   },
   async logout() {
+    await Push.detach();
     try { await this.api("/api/logout", { body: {}, allow401: true }); } catch {}
     this.clearSession();
     location.href = "login.html";
@@ -334,6 +335,120 @@ function paintNav() {
   }
 }
 
+// Phone alerts (web push). They stay off until the server has its keys and the person allows notifications.
+const Push = {
+  ok: "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+  state() { return this.ok ? Notification.permission : "unsupported"; },
+  async key() {
+    try {
+      const k = sessionStorage.getItem("sp_push_key");
+      if (k != null) return k;
+    } catch {}
+    let key = "";
+    try { key = (await SP.api("/api/push/key", { allow401: true })).key || ""; } catch { return ""; }
+    try { sessionStorage.setItem("sp_push_key", key); } catch {}
+    return key;
+  },
+  bytes(key) {
+    const b = atob(key.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - key.length % 4) % 4));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  },
+  text(buf) {
+    return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  },
+  // Saves this device's subscription against the account that is logged in, or against nobody before login.
+  async sync() {
+    if (this.state() !== "granted") return false;
+    const key = await this.key();
+    if (!key) return false;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    // A subscription made with older server keys cannot be used any more.
+    if (sub && sub.options.applicationServerKey && this.text(sub.options.applicationServerKey) !== key) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.bytes(key) });
+    const mark = sub.endpoint.slice(-16) + "|" + SP.token().slice(-16) + "|" + trLang();
+    try { if (sessionStorage.getItem("sp_push_sync") === mark) return true; } catch {}
+    await SP.api("/api/push/subscribe", { body: { subscription: sub.toJSON(), lang: trLang() }, allow401: true });
+    try { sessionStorage.setItem("sp_push_sync", mark); } catch {}
+    return true;
+  },
+  // Shows the browser's permission prompt. Returns "granted", "denied", "default" or "error".
+  async enable() {
+    if (!this.ok) return "denied";
+    const state = await Notification.requestPermission();
+    if (state !== "granted") return state;
+    try { return (await this.sync()) ? "granted" : "error"; } catch { return "error"; }
+  },
+  // On logout this device stops getting the account's alerts.
+  async detach() {
+    if (!this.ok) return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) await SP.api("/api/push/detach", { body: { endpoint: sub.endpoint }, allow401: true });
+      sessionStorage.removeItem("sp_push_sync");
+    } catch {}
+  }
+};
+
+const BELL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 004 0"/></svg>';
+
+// The "turn on alerts" box. Resolves to null when there is nothing to ask:
+// alerts are already on, not possible on this device, or not set up on the server.
+async function pushBox(where) {
+  if (!Push.ok || Push.state() === "granted" || !(await Push.key())) return null;
+  const box = document.createElement("div");
+  box.className = "push-card";
+  const blocked = `<p class="muted">${tr("Alerts are blocked. Allow notifications for Bhojaa in your phone or browser settings.")}</p>`;
+  if (Push.state() === "denied") {
+    if (where !== "bell") return null;
+    box.innerHTML = blocked;
+    return box;
+  }
+  const why = where === "login"
+    ? tr("Know when free food is shared near you, even when Bhojaa is closed.")
+    : tr("Know right away when someone requests your food or accepts your request, even when Bhojaa is closed.");
+  box.innerHTML = `<span class="push-ico">${BELL_SVG}</span>
+    <div class="push-body"><b>${tr("Get alerts on your phone")}</b><p class="muted">${why}</p></div>
+    <div class="push-actions">
+      <button class="btn" type="button" data-on>${tr("Turn on")}</button>
+      ${where === "bell" ? "" : `<button class="ghost" type="button" data-later>${tr("Not now")}</button>`}
+    </div>`;
+  box.querySelector("[data-on]").onclick = async (e) => {
+    e.stopPropagation();
+    const state = await Push.enable();
+    if (state === "granted") {
+      box.innerHTML = `<p class="ok">${tr("Alerts are on for this device.")}</p>`;
+      if (where !== "bell") setTimeout(() => box.remove(), 4000);
+    } else if (state === "denied") box.innerHTML = blocked;
+  };
+  const later = box.querySelector("[data-later]");
+  if (later) later.onclick = () => {
+    try { localStorage.setItem("sp_push_later", String(Date.now())); } catch {}
+    box.remove();
+  };
+  return box;
+}
+
+// Shows the box under the page header. After "Not now" it stays away for a week.
+async function pushCard(where) {
+  if (document.querySelector(".wrap > .push-card")) return;
+  let later = 0;
+  try { later = Number(localStorage.getItem("sp_push_later")) || 0; } catch {}
+  if (Date.now() - later < 7 * 24 * 3600 * 1000) return;
+  const anchor = document.querySelector(".top, .entry-head");
+  const box = anchor && await pushBox(where);
+  if (box) anchor.insertAdjacentElement("afterend", box);
+}
+
+// Called just before the redirect that follows posting or requesting food: the next page offers alerts.
+function askPushSoon() {
+  try { sessionStorage.setItem("sp_ask_push", "1"); } catch {}
+}
+
 const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // One notification as a sentence in the reader's language. The same English keys are used for push messages on the server.
@@ -356,11 +471,12 @@ function paintBell() {
   const wrap = document.createElement("div");
   wrap.className = "bell-wrap";
   wrap.innerHTML = `<button class="bell-btn" type="button" aria-label="${tr("Notifications")}" aria-haspopup="true" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 004 0"/></svg>
+      ${BELL_SVG}
       <span class="bell-count hide"></span>
     </button>
     <div class="bell-panel hide" role="dialog" aria-label="${tr("Notifications")}">
       <div class="bell-head">${tr("Notifications")}</div>
+      <div class="bell-push"></div>
       <div class="bell-list"></div>
     </div>`;
   top.insertBefore(wrap, top.querySelector(".lang-wrap, [data-lang-pick]"));
@@ -379,6 +495,7 @@ function paintBell() {
     try { setCount((await SP.api("/api/notifications/unread", { allow401: true })).count || 0); } catch {}
   }
   async function load() {
+    pushBox("bell").then((box) => wrap.querySelector(".bell-push").replaceChildren(...(box ? [box] : []))).catch(() => {});
     list.innerHTML = `<p class="bell-empty muted">…</p>`;
     try {
       const data = await SP.api("/api/notifications");
@@ -407,6 +524,9 @@ function paintBell() {
   document.addEventListener("visibilitychange", refresh);
   setInterval(refresh, 30000);
   refresh();
+  let ask = false;
+  try { ask = sessionStorage.getItem("sp_ask_push") === "1"; sessionStorage.removeItem("sp_ask_push"); } catch {}
+  if (ask) pushCard("app");
 }
 
 function requireMode(need) {
@@ -810,6 +930,7 @@ async function pageListing() {
     if (btn) btn.onclick = async () => {
       try {
         const r = await SP.api("/api/listings/" + id + "/request", { body: {} });
+        askPushSoon();
         location.href = "order.html?id=" + r.orderId;
       } catch (e) {
         document.getElementById("msg").className = "err";
@@ -939,6 +1060,7 @@ function bindNeedOffers(root, msg, needs) {
           return;
         }
         const r = await SP.api("/api/needs/" + b.dataset.offer + "/offer", { body: { address } });
+        askPushSoon();
         location.href = "order.html?id=" + r.orderId;
       } catch (e) {
         if (msg) { msg.className = "err"; msg.textContent = e.message; }
@@ -968,6 +1090,7 @@ async function pageNeed() {
         untilAt: document.getElementById("when").value,
         ...pos
       }});
+      askPushSoon();
       location.href = "mine.html";
     } catch (e) { msg.className = "err"; msg.textContent = e.message; }
   };
@@ -1022,6 +1145,7 @@ async function pageGive() {
         address: document.getElementById("address").value,
         ...pos
       }});
+      askPushSoon();
       location.href = "provider.html";
     } catch (e) { msg.className = "err"; msg.textContent = e.message; }
   };
@@ -1813,4 +1937,6 @@ bindLangPicker();
 if (!pushPickedLang()) refreshLang();
 if (page && pages[page]) pages[page]();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?api=" + encodeURIComponent(API)).catch(() => {});
+if (page === "login") pushCard("login");
+Push.sync().catch(() => {});

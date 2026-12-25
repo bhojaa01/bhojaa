@@ -18,7 +18,8 @@ const db = {
   admins: new Collection("admins", "ADM"),
   support_topics: new Collection("support_topics", "SQ"),
   support_tickets: new Collection("support_tickets", "SUP"),
-  notifications: new Collection("notifications", "NT")
+  notifications: new Collection("notifications", "NT"),
+  push_subs: new Collection("push_subs", "PS")
 };
 
 db.users.createIndex({ location: "2dsphere" });
@@ -62,7 +63,8 @@ db.loadFromAtlas = async function () {
     db.admins.loadFromAtlas(),
     db.support_topics.loadFromAtlas(),
     db.support_tickets.loadFromAtlas(),
-    db.notifications.loadFromAtlas()
+    db.notifications.loadFromAtlas(),
+    db.push_subs.loadFromAtlas()
   ]);
 };
 
@@ -77,6 +79,7 @@ db.migrateIds = function () {
   remap(db.reviews, ["fromUserId", "toUserId"], users);
   remap(db.reports, ["reporterId"], users);
   remap(db.notifications, ["userId"], users);
+  remap(db.push_subs, ["userId"], users);
   const listings = db.listings.migrateIds();
   const needs = db.need_requests.migrateIds();
   remap(db.orders, ["listingId"], listings);
