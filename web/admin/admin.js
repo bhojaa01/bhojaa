@@ -573,7 +573,8 @@ async function loadMessages() {
     [s.groups.inactive7.people, "Away 7 days or more"],
     [s.groups.inactive30.people, "Away 30 days or more"],
     [s.phones, "Phones with alerts on"],
-    [s.guestPhones, "Phones with alerts on, not logged in"]
+    [s.guestPhones, "Phones with alerts on, not logged in"],
+    [s.newsOff, "Turned off messages from Bhojaa"]
   ].map(([v, k]) => `<div class="stat stat-static"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
   const to = document.getElementById("bc-to");
   const picked = to.value;

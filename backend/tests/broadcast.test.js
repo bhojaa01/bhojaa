@@ -125,7 +125,7 @@ test("people away 7 days or more get it in the bell and on their phones; active 
   const m = (await call("GET", "/api/admin/messages", { token: boss })).data.messages[0];
   assert.deepEqual([m.status, m.audience, m.days, m.reach, m.people, m.devices, m.delivered, m.opened], ["sent", "inactive", 7, 2, 2, 1, 1, 0]);
   assert.deepEqual(names(), ["away-phone"]);
-  assert.deepEqual(sent[0].payload, { title: message.title, body: message.body, url: "login.html?want=seeker", tag: m.id, b: m.id });
+  assert.deepEqual(sent[0].payload, { title: message.title, body: message.body, url: "login.html?want=seeker", tag: m.id, b: m.id, silent: false });
   const n = (await bell(away)).items[0];
   assert.deepEqual([n.type, n.title, n.body, n.link], ["admin", message.title, message.body, "login.html?want=seeker"]);
   assert.equal((await bell(longAway)).items.length, 1);
@@ -175,6 +175,33 @@ test("everyone gets it, and sending the same thing twice in a minute is refused"
   await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(names(), ["active-phone", "away-phone", "guest-phone"]);
   assert.equal((await bell(active)).items[0].link, "login.html?want=giver");
+});
+
+test("someone who turned off team messages gets none, and is left out of the counts", async () => {
+  assert.deepEqual((await call("GET", "/api/me", { token: active })).data.notify, { activity: true, news: true, silent: false });
+  const me = await call("POST", "/api/me", { token: active, body: { notify: { news: false, silent: "yes", other: true } } });
+  assert.deepEqual(me.data.notify, { activity: true, news: false, silent: false });
+  const before = (await bell(active)).items.length;
+  const s = (await call("GET", "/api/admin/messages", { token: boss })).data.stats;
+  assert.equal(s.newsOff, 1);
+  assert.deepEqual(s.groups.all, { people: 2, phones: 2 });
+
+  sent.length = 0;
+  const out = broadcasts.send({ username: "msgboss" }, { title: "Weekend update", body: "More neighbors joined Bhojaa this week.", audience: "all" });
+  await out.done;
+  assert.deepEqual(names(), ["away-phone", "guest-phone"]);
+  assert.equal((await bell(active)).items.length, before);
+  await call("POST", "/api/me", { token: active, body: { notify: { news: true } } });
+});
+
+test("a silent choice travels with the alert, per person", async () => {
+  await call("POST", "/api/me", { token: away, body: { notify: { silent: true } } });
+  sent.length = 0;
+  const out = broadcasts.send({ username: "msgboss" }, { title: "Quiet check", body: "This one should not make a sound for some.", audience: "all" });
+  await out.done;
+  const quiet = Object.fromEntries(sent.map((s) => [s.endpoint.split("/").pop(), s.payload.silent]));
+  assert.deepEqual(quiet, { "active-phone": false, "away-phone": true, "guest-phone": false });
+  await call("POST", "/api/me", { token: away, body: { notify: { silent: false } } });
 });
 
 test("using the app records when the person was last seen", async () => {

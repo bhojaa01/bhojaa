@@ -6,7 +6,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 // The page registers this file as /sw.js?api=<API address>, so opens can be reported from here.
 const API = new URL(self.location.href).searchParams.get("api") || "";
 
-// A push message is JSON: { title, body, url, tag, b }. `b` is set on messages sent from admin.
+// A push message is JSON: { title, body, url, tag, silent, b }. `b` is set on messages sent from admin.
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch {}
@@ -14,6 +14,7 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     icon: "/icons/icon-192.png",
     tag: d.tag || undefined,
+    silent: !!d.silent,
     data: { url: d.url || "/", b: d.b || "" }
   }));
 });

@@ -71,13 +71,15 @@ async function deliver(sub, payload, options) {
   }
 }
 
-// Sends to every device a user is logged in on. `build(lang, user)` returns { title, body, url, tag }.
+// Sends to every device a user is logged in on, unless they turned pickup alerts off.
+// `build(lang, user)` returns { title, body, url, tag }.
 async function toUser(userId, build) {
   if (!enabled()) return 0;
   const subs = PushSub.forUser(userId);
   const user = subs.length ? User.findById(userId) : null;
-  if (!user) return 0;
-  const payload = build(langOf(user), user);
+  const prefs = User.notifyOf(user);
+  if (!user || !prefs.activity) return 0;
+  const payload = { ...build(langOf(user), user), silent: prefs.silent };
   const done = await Promise.all(subs.map((s) => deliver(s, payload, { TTL: 3600, urgency: "high" })));
   return done.filter(Boolean).length;
 }

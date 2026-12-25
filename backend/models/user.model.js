@@ -183,6 +183,12 @@ function size() {
   return db.users.size();
 }
 
+// Notification choices from the Account page. Alerts and team messages are on, and sound is on, until changed.
+function notifyOf(user) {
+  const n = (user && user.notify) || {};
+  return { activity: n.activity !== false, news: n.news !== false, silent: n.silent === true };
+}
+
 // Notes that the user is using the app, at most once an hour, without counting as a profile change.
 function touch(user) {
   const last = new Date(user.lastSeenAt || 0).getTime() || 0;
@@ -194,4 +200,4 @@ function save(user) {
   return db.users.save(user);
 }
 
-module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, touch, sessionsOf, addSession, removeSession, swapSession, hasToken };
+module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, touch, notifyOf, sessionsOf, addSession, removeSession, swapSession, hasToken };

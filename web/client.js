@@ -356,6 +356,18 @@ const Push = {
   text(buf) {
     return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   },
+  // Just after the browser starts, a first subscribe can hang without ever failing, while a later one works.
+  // So each try gets a time limit, and it is tried again.
+  async subscribe(reg, key) {
+    for (let i = 0; i < 3; i++) {
+      const sub = await Promise.race([
+        reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.bytes(key) }),
+        new Promise((done) => setTimeout(() => done(null), 8000))
+      ]);
+      if (sub) return sub;
+    }
+    throw new Error("Could not subscribe to alerts");
+  },
   // Saves this device's subscription against the account that is logged in, or against nobody before login.
   async sync() {
     if (this.state() !== "granted") return false;
@@ -368,7 +380,7 @@ const Push = {
       await sub.unsubscribe();
       sub = null;
     }
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.bytes(key) });
+    if (!sub) sub = await this.subscribe(reg, key);
     const mark = sub.endpoint.slice(-16) + "|" + SP.token().slice(-16) + "|" + trLang();
     try { if (sessionStorage.getItem("sp_push_sync") === mark) return true; } catch {}
     await SP.api("/api/push/subscribe", { body: { subscription: sub.toJSON(), lang: trLang() }, allow401: true });
@@ -403,8 +415,9 @@ async function pushBox(where) {
   const box = document.createElement("div");
   box.className = "push-card";
   const blocked = `<p class="muted">${tr("Alerts are blocked. Allow notifications for Bhojaa in your phone or browser settings.")}</p>`;
+  const small = where === "bell" || where === "settings";
   if (Push.state() === "denied") {
-    if (where !== "bell") return null;
+    if (!small) return null;
     box.innerHTML = blocked;
     return box;
   }
@@ -415,14 +428,14 @@ async function pushBox(where) {
     <div class="push-body"><b>${tr("Get alerts on your phone")}</b><p class="muted">${why}</p></div>
     <div class="push-actions">
       <button class="btn" type="button" data-on>${tr("Turn on")}</button>
-      ${where === "bell" ? "" : `<button class="ghost" type="button" data-later>${tr("Not now")}</button>`}
+      ${small ? "" : `<button class="ghost" type="button" data-later>${tr("Not now")}</button>`}
     </div>`;
   box.querySelector("[data-on]").onclick = async (e) => {
     e.stopPropagation();
     const state = await Push.enable();
     if (state === "granted") {
       box.innerHTML = `<p class="ok">${tr("Alerts are on for this device.")}</p>`;
-      if (where !== "bell") setTimeout(() => box.remove(), 4000);
+      if (!small) setTimeout(() => box.remove(), 4000);
     } else if (state === "denied") box.innerHTML = blocked;
   };
   const later = box.querySelector("[data-later]");
@@ -442,6 +455,19 @@ async function pushCard(where) {
   const anchor = document.querySelector(".top, .entry-head");
   const box = anchor && await pushBox(where);
   if (box) anchor.insertAdjacentElement("afterend", box);
+}
+
+// In the installed app (Play Store or home screen) alerts are asked for once, on first open, the way
+// other apps do. In a browser tab people use the "Turn on" button instead. Returns true when it asked.
+function autoAskPush() {
+  const inApp = matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://");
+  if (!inApp || !Push.ok || Push.state() !== "default") return false;
+  try {
+    if (localStorage.getItem("sp_push_auto")) return false;
+    localStorage.setItem("sp_push_auto", "1");
+  } catch { return false; }
+  Push.key().then((key) => { if (key) Push.enable(); }).catch(() => {});
+  return true;
 }
 
 // Called just before the redirect that follows posting or requesting food: the next page offers alerts.
@@ -1566,6 +1592,7 @@ async function pageOrder() {
 async function pageProfile() {
   if (!requireAuth()) return;
   paintNav();
+  paintBell();
   const view = document.getElementById("view");
   const form = document.getElementById("form");
   const phone = document.getElementById("phone");
@@ -1594,6 +1621,34 @@ async function pageProfile() {
     address.value = u.address || "";
     loc.textContent = tr("Location:") + " " + (placeLine(u) ? placeLine(u) + " · " : "") + locText(u);
   }
+  // Notification switches: each one saves as soon as it is changed.
+  const switches = { activity: document.getElementById("nt-activity"), news: document.getElementById("nt-news"), silent: document.getElementById("nt-silent") };
+  function paintNotify(u) {
+    const n = u.notify || {};
+    switches.activity.checked = n.activity !== false;
+    switches.news.checked = n.news !== false;
+    switches.silent.checked = n.silent === true;
+  }
+  Object.entries(switches).forEach(([key, el]) => {
+    el.onchange = async () => {
+      const note = document.getElementById("notify-msg");
+      note.textContent = "";
+      try {
+        const out = await SP.api("/api/me", { body: { notify: { [key]: el.checked } } });
+        me = { ...me, notify: out.notify };
+        SP.setSession(SP.token(), me);
+      } catch (e) {
+        el.checked = !el.checked;
+        note.textContent = e.message;
+      }
+    };
+  });
+  // Whether this phone or browser can show alerts at all, with a button to allow them.
+  const device = document.getElementById("notify-device");
+  pushBox("settings").then((box) => {
+    if (box) device.replaceChildren(box);
+    else if (Push.state() === "granted") device.innerHTML = `<p class="ok">${tr("Alerts are on for this device.")}</p>`;
+  }).catch(() => {});
   function showView(u) {
     me = u;
     document.getElementById("v-name").textContent = SP.person(u.name);
@@ -1612,6 +1667,7 @@ async function pageProfile() {
     document.getElementById("v-state").textContent = u.state || "—";
     document.getElementById("v-country").textContent = u.country || "—";
     document.getElementById("v-loc").textContent = locText(u);
+    paintNotify(u);
     form.classList.add("hide");
     view.classList.remove("hide");
   }
@@ -1685,6 +1741,7 @@ async function pageProfile() {
 async function pageHelp() {
   if (!requireAuth()) return;
   paintNav();
+  paintBell();
   const root = document.getElementById("root");
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1952,5 +2009,6 @@ if (!pushPickedLang()) refreshLang();
 if (page && pages[page]) pages[page]();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?api=" + encodeURIComponent(API)).catch(() => {});
-if (page === "login") pushCard("login");
+const askedPush = autoAskPush();
+if (page === "login" && !askedPush) pushCard("login");
 Push.sync().catch(() => {});

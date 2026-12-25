@@ -43,6 +43,23 @@
           <button class="btn" type="button" id="edit">Edit</button>
           <a class="ghost" href="role.html">Switch Give / Need</a>
         </div>
+        <div class="notify-box">
+          <h3>Notifications</h3>
+          <div id="notify-device"></div>
+          <label class="switch-row" for="nt-activity">
+            <span class="switch-text"><b>Pickup alerts</b><small>Get a phone alert when someone requests your food, accepts your request or collects it.</small></span>
+            <input type="checkbox" role="switch" id="nt-activity" checked>
+          </label>
+          <label class="switch-row" for="nt-news">
+            <span class="switch-text"><b>Messages from Bhojaa</b><small>News and reminders from the Bhojaa team.</small></span>
+            <input type="checkbox" role="switch" id="nt-news" checked>
+          </label>
+          <label class="switch-row" for="nt-silent">
+            <span class="switch-text"><b>Silent alerts</b><small>Alerts arrive without sound or vibration.</small></span>
+            <input type="checkbox" role="switch" id="nt-silent">
+          </label>
+          <p id="notify-msg" class="err"></p>
+        </div>
         <a class="help-row" id="help-row" href="help.html"><span>Help &amp; support</span><span class="badge hide" id="help-new"></span><i aria-hidden="true">›</i></a>
         <div class="acct-end">
           <button class="ghost" type="button" id="out">Log out</button>

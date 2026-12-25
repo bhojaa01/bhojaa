@@ -119,6 +119,34 @@ test("a notification is pushed to every device of that user, in their language",
   assert.equal(sent[0].payload.url, "order.html?id=" + order);
 });
 
+test("turning pickup alerts off stops the phone alert but keeps the bell; silent is passed on", async () => {
+  const giver = await userAs("9555000031", "giver", "Asha");
+  const seeker = await userAs("9555000032", "seeker", "Ravi");
+  await subscribe("quiet-giver", giver);
+  const post = async () => (await call("POST", "/api/listings", { token: giver, body: { category: "rice-meals", servings: 1, address: "12, 4th Cross" } })).data.id;
+  const request = async (lid) => { await call("POST", "/api/listings/" + lid + "/request", { token: seeker, body: {} }); await tick(); };
+  const unread = async () => (await call("GET", "/api/notifications/unread", { token: giver })).data.count;
+
+  await call("POST", "/api/me", { token: giver, body: { notify: { silent: true } } });
+  sent.length = 0;
+  await request(await post());
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].payload.silent, true);
+
+  await call("POST", "/api/me", { token: giver, body: { notify: { activity: false } } });
+  sent.length = 0;
+  await request(await post());
+  assert.equal(sent.length, 0);
+  assert.equal(await unread(), 2, "the bell still records it");
+
+  const me = await call("POST", "/api/me", { token: giver, body: { notify: { activity: true, silent: false } } });
+  assert.deepEqual(me.data.notify, { activity: true, news: true, silent: false });
+  sent.length = 0;
+  await request(await post());
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].payload.silent, false);
+});
+
 test("a subscription the push service reports as gone is removed; other failures keep it", async () => {
   const user = await userAs("9555000021", "seeker", "Ravi");
   await subscribe("old-phone", user);

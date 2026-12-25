@@ -17,16 +17,16 @@ function lastSeen(u) {
 }
 
 // Who a message goes to: `users` get it in their bell, `devices` get a phone alert.
+// People who turned off "Messages from Bhojaa" are left out of both.
 function recipients(audience, days) {
   const subs = PushSub.all();
-  if (audience === "guests") return { users: [], devices: subs.filter((s) => !s.userId) };
-  if (audience === "inactive") {
-    const before = Date.now() - days * DAY;
-    const users = User.all().filter((u) => lastSeen(u) <= before);
-    const ids = new Set(users.map((u) => String(u._id)));
-    return { users, devices: subs.filter((s) => s.userId && ids.has(String(s.userId))) };
-  }
-  return { users: User.all(), devices: subs };
+  const guests = subs.filter((s) => !s.userId);
+  if (audience === "guests") return { users: [], devices: guests };
+  const before = Date.now() - days * DAY;
+  const users = User.all().filter((u) => User.notifyOf(u).news && (audience !== "inactive" || lastSeen(u) <= before));
+  const ids = new Set(users.map((u) => String(u._id)));
+  const theirs = subs.filter((s) => s.userId && ids.has(String(s.userId)));
+  return { users, devices: audience === "inactive" ? theirs : theirs.concat(guests) };
 }
 
 function sizeOf(audience, days) {
@@ -47,6 +47,7 @@ function stats() {
     phones: subs.length,
     guestPhones: subs.filter((s) => !s.userId).length,
     usersWithPhones: new Set(subs.filter((s) => s.userId).map((s) => String(s.userId))).size,
+    newsOff: users.filter((u) => !User.notifyOf(u).news).length,
     groups
   };
 }
@@ -78,8 +79,10 @@ function list() {
 async function deliverAll(row, devices) {
   try {
     const payload = { title: row.title, body: row.body, url: LINKS[row.link], tag: row._id, b: row._id };
+    // Each person's own choice decides whether their phone makes a sound.
+    const quiet = (s) => !!s.userId && User.notifyOf(User.findById(s.userId)).silent;
     for (let i = 0; i < devices.length; i += BATCH) {
-      const done = await Promise.all(devices.slice(i, i + BATCH).map((s) => push.deliver(s, payload, { TTL: DAY / 1000 })));
+      const done = await Promise.all(devices.slice(i, i + BATCH).map((s) => push.deliver(s, { ...payload, silent: quiet(s) }, { TTL: DAY / 1000 })));
       row.delivered += done.filter(Boolean).length;
       Broadcast.save(row);
     }
