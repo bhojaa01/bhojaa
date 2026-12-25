@@ -295,6 +295,7 @@ function fillCatForm(r) {
 function showSection(name, sub) {
   if (typeof canSee === "function" && !canSee(name)) name = "overview";
   document.querySelectorAll(".menu-item").forEach((b) => b.classList.toggle("on", b.dataset.section === name));
+  document.querySelectorAll(".menu-sub").forEach((b) => b.classList.toggle("shut", b.dataset.section !== name));
   if (name === "messages") showBcView(sub);
   document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hide", p.dataset.panel !== name));
   if (name === "visits") loadVisits().catch(() => {});
@@ -617,7 +618,7 @@ function paintMessages() {
   table(el, bcCols, rows.slice((bcPage - 1) * BC_PAGE, bcPage * BC_PAGE));
   sortHeads(el, bcCols, bcSort, (s) => { bcSort = s; bcPage = 1; paintMessages(); });
   const all = bcData.messages.length;
-  document.getElementById("bc-pager").innerHTML = pagerHtml("bc", bcPage, pages, rows.length + (rows.length !== all ? " of " + all : "") + " messages");
+  document.getElementById("bc-pager").innerHTML = pagerHtml("bc", bcPage, pages, rows.length + (rows.length !== all ? " of " + all : "") + (all === 1 ? " message" : " messages"));
   document.getElementById("bc-prev").onclick = () => { bcPage -= 1; paintMessages(); };
   document.getElementById("bc-next").onclick = () => { bcPage += 1; paintMessages(); };
 }
