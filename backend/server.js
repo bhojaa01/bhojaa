@@ -44,6 +44,7 @@ setImmediate(() => {
       .then(() => {
         seed();
         try { db.migrateIds(); } catch (e) { console.log("ids", e.message); }
+        try { console.log("push keys", require("./services/push.service").ensureKeys()); } catch (e) { console.log("push keys", e.message); }
       })
       .catch((e) => {
         console.log("Atlas", e.message);

@@ -167,3 +167,31 @@ test("every push sentence has a translation", () => {
   assert.ok(text.has("Neighbor"));
   assert.equal(text.tr("{name} requested your {food}", "xx", { name: "A", food: "B" }), "A requested your B");
 });
+
+test("the server makes its own alert keys once and keeps using them", async () => {
+  const db = require("../db");
+  const saved = [config.vapidPublic, config.vapidPrivate];
+  try {
+    assert.equal(push.ensureKeys(), "env");
+    assert.equal(db.settings.findById("vapid"), null);
+
+    config.vapidPublic = "";
+    config.vapidPrivate = "";
+    assert.equal(push.ensureKeys(), "new");
+    const row = db.settings.findById("vapid");
+    assert.equal(config.vapidPublic, row.publicKey);
+    assert.equal(config.vapidPrivate, row.privateKey);
+    // The real library accepts the pair (it throws on a badly formed key).
+    const lib = await import("web-push");
+    lib.setVapidDetails(config.vapidSubject, row.publicKey, row.privateKey);
+
+    config.vapidPublic = "";
+    config.vapidPrivate = "";
+    assert.equal(push.ensureKeys(), "saved");
+    assert.equal(config.vapidPublic, row.publicKey);
+    assert.equal(config.vapidPrivate, row.privateKey);
+  } finally {
+    db.settings.deleteById("vapid");
+    [config.vapidPublic, config.vapidPrivate] = saved;
+  }
+});

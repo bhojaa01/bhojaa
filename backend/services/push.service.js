@@ -1,4 +1,6 @@
+const crypto = require("crypto");
 const config = require("../config");
+const db = require("../db");
 const { PushSub, User } = require("../models");
 const { langOf } = require("../utils/lang");
 
@@ -14,6 +16,25 @@ let sender = async (sub, payload, options) => {
   }
   return lib.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), options);
 };
+
+// When no keys were given in the environment, the server makes a pair once and
+// keeps it in the database, so every restart uses the same pair and phones that
+// already turned alerts on stay reachable. Call only after the database has loaded.
+function ensureKeys() {
+  if (enabled()) return "env";
+  const row = db.settings.findById("vapid");
+  if (row && row.publicKey && row.privateKey) {
+    config.vapidPublic = row.publicKey;
+    config.vapidPrivate = row.privateKey;
+    return "saved";
+  }
+  const pair = crypto.createECDH("prime256v1");
+  pair.generateKeys();
+  config.vapidPublic = pair.getPublicKey().toString("base64url");
+  config.vapidPrivate = pair.getPrivateKey().toString("base64url");
+  db.settings.insertOne({ _id: "vapid", publicKey: config.vapidPublic, privateKey: config.vapidPrivate, createdAt: new Date() });
+  return "new";
+}
 
 // Push is off until both VAPID keys are set.
 function enabled() {
@@ -89,4 +110,4 @@ function setSender(fn) {
   sender = fn;
 }
 
-module.exports = { enabled, key, subscribe, detach, deliver, toUser, setSender };
+module.exports = { enabled, ensureKeys, key, subscribe, detach, deliver, toUser, setSender };
