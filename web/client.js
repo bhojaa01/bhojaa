@@ -334,6 +334,81 @@ function paintNav() {
   }
 }
 
+const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// One notification as a sentence in the reader's language. The same English keys are used for push messages on the server.
+function bellText(n) {
+  const p = { name: n.name || tr("Neighbor"), food: n.food || "" };
+  if (n.type === "request") return tr("{name} requested your {food}", p);
+  if (n.type === "accepted") return tr("{name} accepted your request for {food}. The pickup address is ready.", p);
+  if (n.type === "declined") return tr("Your request for {food} was not accepted. It went to someone else.", p);
+  if (n.type === "collected") return tr("{name} marked {food} as collected", p);
+  if (n.type === "offer") return tr("{name} has food for your request: {food}. The pickup address is ready.", p);
+  if (n.type === "nearby") return tr("{name} posted {food} near you", p);
+  if (n.type === "support") return tr("Support replied to your question");
+  return "";
+}
+
+// The bell in the header: an unread count that refreshes on its own, and the list when opened.
+function paintBell() {
+  const top = document.querySelector(".top");
+  if (!top || top.querySelector(".bell-wrap")) return;
+  const wrap = document.createElement("div");
+  wrap.className = "bell-wrap";
+  wrap.innerHTML = `<button class="bell-btn" type="button" aria-label="${tr("Notifications")}" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 004 0"/></svg>
+      <span class="bell-count hide"></span>
+    </button>
+    <div class="bell-panel hide" role="dialog" aria-label="${tr("Notifications")}">
+      <div class="bell-head">${tr("Notifications")}</div>
+      <div class="bell-list"></div>
+    </div>`;
+  top.insertBefore(wrap, top.querySelector(".lang-wrap, [data-lang-pick]"));
+  const btn = wrap.querySelector(".bell-btn");
+  const panel = wrap.querySelector(".bell-panel");
+  const list = wrap.querySelector(".bell-list");
+  const count = wrap.querySelector(".bell-count");
+  const isOpen = () => !panel.classList.contains("hide");
+
+  function setCount(n) {
+    count.textContent = n > 9 ? "9+" : String(n);
+    count.classList.toggle("hide", !n);
+  }
+  async function refresh() {
+    if (document.hidden || isOpen() || !SP.token()) return;
+    try { setCount((await SP.api("/api/notifications/unread", { allow401: true })).count || 0); } catch {}
+  }
+  async function load() {
+    list.innerHTML = `<p class="bell-empty muted">…</p>`;
+    try {
+      const data = await SP.api("/api/notifications");
+      const rows = (data.items || []).map((n) => ({ n, text: bellText(n) })).filter((x) => x.text);
+      list.innerHTML = rows.length
+        ? rows.map(({ n, text }) => `<a class="bell-item${n.read ? "" : " is-new"}" href="${escHtml(n.link)}">
+            <span class="bell-text">${escHtml(text)}</span>
+            <span class="bell-when">${escHtml(whenLine(n.at))}</span>
+          </a>`).join("")
+        : `<div class="bell-empty"><b>${tr("No notifications yet")}</b><p class="muted">${tr("Pickup requests and updates will show here.")}</p></div>`;
+      // Seeing the list counts as reading it; new ones stay highlighted until it is closed.
+      if (data.unread) SP.api("/api/notifications/read", { body: {} }).catch(() => {});
+      setCount(0);
+    } catch (e) {
+      list.innerHTML = `<p class="bell-empty err">${escHtml(e.message)}</p>`;
+    }
+  }
+  function open(on) {
+    panel.classList.toggle("hide", !on);
+    btn.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) load();
+  }
+  btn.addEventListener("click", (e) => { e.stopPropagation(); open(!isOpen()); });
+  document.addEventListener("click", (e) => { if (isOpen() && !wrap.contains(e.target)) open(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { open(false); btn.focus(); } });
+  document.addEventListener("visibilitychange", refresh);
+  setInterval(refresh, 30000);
+  refresh();
+}
+
 function requireMode(need) {
   if (!requireAuth()) return false;
   const r = role();
@@ -346,6 +421,7 @@ function requireMode(need) {
     return false;
   }
   paintNav();
+  paintBell();
   return true;
 }
 

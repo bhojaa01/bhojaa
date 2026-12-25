@@ -2,6 +2,7 @@ const config = require("../config");
 const { Order, Listing, NeedRequest, User, Review } = require("../models");
 const listingService = require("./listing.service");
 const needService = require("./need.service");
+const notifications = require("./notification.service");
 
 function person(u) {
   if (!u) return { name: "", phone: "" };
@@ -108,7 +109,9 @@ function accept(who, id) {
   Order.findByListing(o.listingId).filter((x) => x._id !== o._id && x.status === "requested").forEach((x) => {
     x.status = "declined";
     Order.save(x);
+    notifications.send(x.seekerId, "declined", { listingId: o.listingId, food: listing ? listing.name : "" });
   });
+  notifications.send(o.seekerId, "accepted", { orderId: o._id, listingId: o.listingId, food: listing ? listing.name : "", name: notifications.nameOf(who) });
   return { order: view(o, who) };
 }
 
@@ -126,6 +129,14 @@ function collect(who, id) {
     listing.status = "done";
     Listing.save(listing);
   }
+  // Either side can mark the pickup done; the other one is told.
+  const need = o.needRequestId ? NeedRequest.findById(o.needRequestId) : null;
+  notifications.send(o.seekerId === who._id ? o.providerId : o.seekerId, "collected", {
+    orderId: o._id,
+    listingId: o.listingId,
+    food: listing ? listing.name : need ? need.what : "",
+    name: notifications.nameOf(who)
+  });
   return { order: view(o, who) };
 }
 

@@ -5,8 +5,9 @@ const order = require("./order.routes");
 const admin = require("./admin.routes");
 const extra = require("./report.routes");
 const support = require("./support.routes");
+const notification = require("./notification.routes");
 
-const routers = [auth, listing, need, order, admin, extra, support];
+const routers = [auth, listing, need, order, admin, extra, support, notification];
 
 async function handle(req, res) {
   for (const router of routers) {

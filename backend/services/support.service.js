@@ -240,6 +240,7 @@ function adminReply(admin, id, body) {
   t.unread = (t.unread || 0) + 1;
   t.updatedAt = new Date();
   SupportTicket.save(t);
+  require("./notification.service").send(t.userId, "support", { ticketId: t._id });
   return adminTicketView(t);
 }
 

@@ -156,7 +156,7 @@ function hasToken(user, t) {
 }
 
 // Deletes the account and everything tied to it: listings, requests, orders,
-// reviews, reports, support chats and OTPs. Used for user-initiated account deletion.
+// reviews, reports, support chats, notifications and OTPs. Used for user-initiated account deletion.
 function remove(user) {
   const id = String(user._id);
   const drop = (c, test) => c.find(test).forEach((d) => c.deleteById(d._id));
@@ -168,6 +168,7 @@ function remove(user) {
   drop(db.need_requests, (n) => String(n.seekerId) === id);
   drop(db.reports, (r) => String(r.reporterId) === id);
   drop(db.support_tickets, (t) => String(t.userId) === id);
+  drop(db.notifications, (n) => String(n.userId) === id);
   if (user.phone) drop(db.otps, (o) => o.phone === user.phone);
   db.users.deleteById(id);
 }
