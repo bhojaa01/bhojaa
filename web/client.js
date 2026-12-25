@@ -342,11 +342,12 @@ const Push = {
   async key() {
     try {
       const k = sessionStorage.getItem("sp_push_key");
-      if (k != null) return k;
+      if (k) return k;
     } catch {}
     let key = "";
     try { key = (await SP.api("/api/push/key", { allow401: true })).key || ""; } catch { return ""; }
-    try { sessionStorage.setItem("sp_push_key", key); } catch {}
+    // An empty answer is not kept, so alerts can start as soon as the server has its key.
+    try { if (key) sessionStorage.setItem("sp_push_key", key); } catch {}
     return key;
   },
   bytes(key) {
@@ -463,10 +464,14 @@ function autoAskPush() {
   const inApp = matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://");
   if (!inApp || !Push.ok || Push.state() !== "default") return false;
   try {
-    if (localStorage.getItem("sp_push_auto")) return false;
-    localStorage.setItem("sp_push_auto", "1");
+    if (localStorage.getItem("sp_push_auto2")) return false;
   } catch { return false; }
-  Push.key().then((key) => { if (key) Push.enable(); }).catch(() => {});
+  // The one automatic ask is used up only when the popup can really be shown.
+  Push.key().then((key) => {
+    if (!key) return;
+    try { localStorage.setItem("sp_push_auto2", "1"); } catch {}
+    Push.enable();
+  }).catch(() => {});
   return true;
 }
 
