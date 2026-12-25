@@ -113,3 +113,4 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .icon-btn{padding:4px 10px}
 .icon-btn[disabled]{opacity:.35;cursor:default}
 .ghost.danger{border-color:var(--tomato);color:var(--tomato)}
+.bc-text{white-space:normal;min-width:200px;max-width:300px}

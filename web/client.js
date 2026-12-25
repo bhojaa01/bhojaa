@@ -499,10 +499,13 @@ function paintBell() {
     list.innerHTML = `<p class="bell-empty muted">…</p>`;
     try {
       const data = await SP.api("/api/notifications");
-      const rows = (data.items || []).map((n) => ({ n, text: bellText(n) })).filter((x) => x.text);
+      // A message from the Bhojaa team carries its own title and text; the rest are built from their type.
+      const rows = (data.items || [])
+        .map((n) => ({ n, html: n.type === "admin" ? `<b class="bell-title">${escHtml(n.title)}</b>${escHtml(n.body)}` : escHtml(bellText(n)) }))
+        .filter((x) => x.html);
       list.innerHTML = rows.length
-        ? rows.map(({ n, text }) => `<a class="bell-item${n.read ? "" : " is-new"}" href="${escHtml(n.link)}">
-            <span class="bell-text">${escHtml(text)}</span>
+        ? rows.map(({ n, html }) => `<a class="bell-item${n.read ? "" : " is-new"}" href="${escHtml(n.link)}"${n.type === "admin" ? ` data-open="${escHtml(n.id)}"` : ""}>
+            <span class="bell-text">${html}</span>
             <span class="bell-when">${escHtml(whenLine(n.at))}</span>
           </a>`).join("")
         : `<div class="bell-empty"><b>${tr("No notifications yet")}</b><p class="muted">${tr("Pickup requests and updates will show here.")}</p></div>`;
@@ -519,6 +522,17 @@ function paintBell() {
     if (on) load();
   }
   btn.addEventListener("click", (e) => { e.stopPropagation(); open(!isOpen()); });
+  // Tells the server a team message was opened. keepalive lets the request finish while the page changes.
+  list.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-open]");
+    if (!item) return;
+    fetch(SP.apiUrl + "/api/notifications/open", {
+      method: "POST",
+      keepalive: true,
+      headers: { Authorization: "Bearer " + SP.token(), "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.dataset.open })
+    }).catch(() => {});
+  });
   document.addEventListener("click", (e) => { if (isOpen() && !wrap.contains(e.target)) open(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { open(false); btn.focus(); } });
   document.addEventListener("visibilitychange", refresh);

@@ -32,6 +32,7 @@
         <button type="button" class="menu-item on" data-section="overview">Overview</button>
         <button type="button" class="menu-item" data-section="home">Home page</button>
         <button type="button" class="menu-item" data-section="visits">Visitors</button>
+        <button type="button" class="menu-item" data-section="messages">Messages</button>
         <button type="button" class="menu-item" data-section="support">Support inbox</button>
         <button type="button" class="menu-item" data-section="support_topics">Support questions</button>
         <button type="button" class="menu-item" data-section="users">Users</button>
@@ -143,6 +144,34 @@
           </div>
           <div class="table-wrap"><table id="visits"></table></div>
           <div class="pager" id="visit-pager"></div>
+        </section>
+        <section class="panel hide" data-panel="messages">
+          <h2>Messages</h2>
+          <p class="muted intro">Send one message to a group of people. It shows in the app’s bell, and as a phone alert for everyone who turned alerts on. The table below shows how many opened it.</p>
+          <p id="bc-push-off" class="ro-note hide">Phone alerts are not set up on the server yet, so messages show only in the app’s bell.</p>
+          <div class="stats" id="bc-stats"></div>
+          <h3 class="sub-head w">New message</h3>
+          <div class="card w" style="margin-bottom:14px"><div class="pad">
+            <label for="bc-to">Send to</label>
+            <select id="bc-to"></select>
+            <p id="bc-reach" class="muted"></p>
+            <label for="bc-title">Title <span class="muted">(up to 60 characters)</span></label>
+            <input id="bc-title" maxlength="60" placeholder="Free food near you today">
+            <label for="bc-body">Message <span class="muted">(up to 200 characters)</span></label>
+            <textarea id="bc-body" rows="3" maxlength="200" placeholder="Neighbors shared fresh meals this evening. Open Bhojaa to see what is close to you."></textarea>
+            <label for="bc-link">When tapped, open</label>
+            <select id="bc-link">
+              <option value="app">The app</option>
+              <option value="nearby">Food nearby (Need mode)</option>
+              <option value="give">Give food (Give mode)</option>
+            </select>
+            <p id="bc-note" class="muted"></p>
+            <p class="row" style="margin-top:8px">
+              <button class="btn" type="button" id="bc-send">Send message</button>
+            </p>
+          </div></div>
+          <h3 class="sub-head">Sent messages</h3>
+          <div class="table-wrap"><table id="bc-table"></table></div>
         </section>
         <section class="panel hide" data-panel="support">
           <h2>Support inbox</h2>

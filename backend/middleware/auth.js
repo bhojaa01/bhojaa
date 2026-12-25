@@ -7,6 +7,7 @@ function requireAuth(req, res, next) {
   const id = p && p.kind === "user" ? p.sub : null;
   const user = id ? User.findById(id) : null;
   if (!user || !User.hasToken(user, t)) return json(res, 401, { error: "Login required" });
+  User.touch(user);
   const role = p.role === "seeker" || p.role === "giver" ? p.role : user.role;
   req.user = Object.assign({}, user, { role });
   next();

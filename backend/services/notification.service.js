@@ -18,6 +18,7 @@ const TEXT = {
 // What each notification opens when tapped.
 function linkOf(n) {
   const d = n.data || {};
+  if (n.type === "admin") return d.link || "login.html";
   if (n.type === "support") return "help.html?view=mine";
   if (n.type === "declined") return "app.html";
   if ((n.type === "request" || n.type === "nearby") && d.listingId) return "listing.html?id=" + d.listingId;
@@ -44,6 +45,8 @@ function view(n, who) {
     at: n.createdAt,
     name: (n.data && n.data.name) || "",
     food: foodOf(n, who),
+    title: n.type === "admin" ? n.data.title || "" : "",
+    body: n.type === "admin" ? n.data.body || "" : "",
     link: linkOf(n)
   };
 }

@@ -19,7 +19,8 @@ const db = {
   support_topics: new Collection("support_topics", "SQ"),
   support_tickets: new Collection("support_tickets", "SUP"),
   notifications: new Collection("notifications", "NT"),
-  push_subs: new Collection("push_subs", "PS")
+  push_subs: new Collection("push_subs", "PS"),
+  broadcasts: new Collection("broadcasts", "MSG")
 };
 
 db.users.createIndex({ location: "2dsphere" });
@@ -64,7 +65,8 @@ db.loadFromAtlas = async function () {
     db.support_topics.loadFromAtlas(),
     db.support_tickets.loadFromAtlas(),
     db.notifications.loadFromAtlas(),
-    db.push_subs.loadFromAtlas()
+    db.push_subs.loadFromAtlas(),
+    db.broadcasts.loadFromAtlas()
   ]);
 };
 

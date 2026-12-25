@@ -11,6 +11,7 @@ const LABELS = {
   reports: "Reports",
   home: "Home page",
   visits: "Visitors",
+  messages: "Messages",
   support: "Open support",
   support_topics: "Support questions",
   categories: "Categories",
@@ -296,6 +297,7 @@ function showSection(name) {
   document.querySelectorAll(".menu-item").forEach((b) => b.classList.toggle("on", b.dataset.section === name));
   document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hide", p.dataset.panel !== name));
   if (name === "visits") loadVisits().catch(() => {});
+  if (name === "messages") loadMessages().catch(() => {});
   if (name === "support") loadSupport().catch(() => {});
   if (name === "support_topics") loadTopics().catch(() => {});
 }
@@ -534,6 +536,89 @@ document.getElementById("visit-toggle").onclick = async () => {
   }
 };
 
+// Messages: who can be reached, a form to send to one group, and how many opened each message.
+const BC_GROUPS = [
+  ["all", "Everyone"],
+  ["guests", "Not logged in (phones with alerts on)"],
+  ["inactive7", "Logged in, but away 7 days or more"],
+  ["inactive14", "Logged in, but away 14 days or more"],
+  ["inactive30", "Logged in, but away 30 days or more"]
+];
+let bcData = null;
+let bcTimer = null;
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+function bcGroupLabel(m) {
+  const key = m.audience === "inactive" ? "inactive" + m.days : m.audience;
+  return (BC_GROUPS.find(([k]) => k === key) || [key, key])[1];
+}
+function paintReach() {
+  const el = document.getElementById("bc-reach");
+  const key = document.getElementById("bc-to").value;
+  const g = bcData && bcData.stats.groups[key];
+  if (!g) { el.textContent = ""; return; }
+  const phones = bcData.pushOn ? g.phones : 0;
+  el.textContent = key === "guests"
+    ? plural(phones, "phone", "phones") + " will get an alert. Only phones where someone turned alerts on can be reached; a phone that never allowed alerts cannot."
+    : plural(g.people, "person", "people") + " will see it in the app’s bell. " + plural(phones, "phone", "phones") + " will also get an alert.";
+}
+async function loadMessages() {
+  clearTimeout(bcTimer);
+  const d = await api("/api/admin/messages");
+  bcData = d;
+  const s = d.stats;
+  document.getElementById("bc-push-off").classList.toggle("hide", d.pushOn);
+  document.getElementById("bc-stats").innerHTML = [
+    [s.users, "Users"],
+    [s.active7, "Used the app in the last 7 days"],
+    [s.groups.inactive7.people, "Away 7 days or more"],
+    [s.groups.inactive30.people, "Away 30 days or more"],
+    [s.phones, "Phones with alerts on"],
+    [s.guestPhones, "Phones with alerts on, not logged in"]
+  ].map(([v, k]) => `<div class="stat stat-static"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  const to = document.getElementById("bc-to");
+  const picked = to.value;
+  to.innerHTML = BC_GROUPS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join("");
+  if (picked) to.value = picked;
+  paintReach();
+  table(document.getElementById("bc-table"), [
+    { label: "When", cell: (r) => esc(when(r.at)) },
+    { label: "Sent to", cell: (r) => esc(bcGroupLabel(r)) },
+    { label: "Message", cell: (r) => '<div class="bc-text"><b>' + esc(r.title) + "</b><br>" + esc(r.body) + "</div>" },
+    { label: "Reached", cell: (r) => r.status === "sending" ? badge("sending") : esc(plural(r.reach, "person", "people")) },
+    { label: "Phone alerts", cell: (r) => esc(r.devices ? r.delivered + " of " + r.devices + " delivered" : "None") },
+    { label: "Opened", cell: (r) => esc(r.opened + (r.reach ? " · " + Math.round(r.opened * 100 / r.reach) + "%" : "")) },
+    { label: "Sent by", cell: (r) => esc(r.by) }
+  ], d.messages);
+  // Numbers keep changing while alerts go out, and later as people open the message.
+  if (d.messages.some((m) => m.status === "sending")) bcTimer = setTimeout(() => loadMessages().catch(() => {}), 3000);
+}
+document.getElementById("bc-to").addEventListener("input", paintReach);
+document.getElementById("bc-send").onclick = async () => {
+  const note = document.getElementById("bc-note");
+  const key = document.getElementById("bc-to").value;
+  const title = document.getElementById("bc-title").value.trim();
+  const body = document.getElementById("bc-body").value.trim();
+  const days = key.startsWith("inactive") ? Number(key.slice(8)) : 0;
+  note.className = "err";
+  if (title.length < 3) { note.textContent = "Write a title."; return; }
+  if (body.length < 5) { note.textContent = "Write the message."; return; }
+  const label = (BC_GROUPS.find(([k]) => k === key) || ["", key])[1];
+  if (!confirm("Send “" + title + "” to: " + label + "?\n\nA sent message cannot be taken back.")) return;
+  const btn = document.getElementById("bc-send");
+  btn.disabled = true;
+  try {
+    await api("/api/admin/messages", { body: { audience: days ? "inactive" : key, days, title, body, link: document.getElementById("bc-link").value } });
+    document.getElementById("bc-title").value = "";
+    document.getElementById("bc-body").value = "";
+    note.className = "ok";
+    note.textContent = "Sent.";
+    await loadMessages();
+  } catch (e) {
+    note.textContent = e.message;
+  }
+  btn.disabled = false;
+};
+
 async function load() {
   await loadMe();
   const data = await api("/api/admin/data");
@@ -767,6 +852,7 @@ document.getElementById("refresh").onclick = () => load()
   .then(() => {
     const on = (n) => !document.querySelector('[data-panel="' + n + '"]').classList.contains("hide");
     if (on("visits")) return loadVisits();
+    if (on("messages")) return loadMessages();
     if (on("support")) return loadSupport();
     if (on("support_topics")) return loadTopics();
   })

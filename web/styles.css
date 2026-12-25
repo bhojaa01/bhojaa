@@ -509,3 +509,4 @@ body.picking::after{content:"";position:fixed;inset:0;background:#18241e59;z-ind
 .push-actions{display:flex;gap:8px;flex:none}
 .bell-push .push-card{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:#fff}
 .bell-push .push-ico{display:none}
+.bell-title{display:block;font-family:var(--font-display);color:var(--forest)}

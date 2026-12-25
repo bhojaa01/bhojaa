@@ -104,7 +104,8 @@ function dump(u) {
     lat: p.lat,
     lng: p.lng,
     createdAt: u.createdAt,
-    updatedAt: u.updatedAt || u.createdAt
+    updatedAt: u.updatedAt || u.createdAt,
+    lastSeenAt: u.lastSeenAt || null
   };
 }
 
@@ -182,9 +183,15 @@ function size() {
   return db.users.size();
 }
 
+// Notes that the user is using the app, at most once an hour, without counting as a profile change.
+function touch(user) {
+  const last = new Date(user.lastSeenAt || 0).getTime() || 0;
+  if (Date.now() - last > 60 * 60 * 1000) db.users.updateById(user._id, { lastSeenAt: new Date() });
+}
+
 function save(user) {
   user.updatedAt = new Date();
   return db.users.save(user);
 }
 
-module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, sessionsOf, addSession, removeSession, swapSession, hasToken };
+module.exports = { create, remove, findById, findByPhone, findByGoogle, findByEmail, ensure, setLocation, coords, dump, all, size, save, touch, sessionsOf, addSession, removeSession, swapSession, hasToken };
