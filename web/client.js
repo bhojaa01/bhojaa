@@ -393,7 +393,20 @@ const Push = {
     if (!this.ok) return "denied";
     const state = await Notification.requestPermission();
     if (state !== "granted") return state;
-    try { return (await this.sync()) ? "granted" : "error"; } catch { return "error"; }
+    this.why = "";
+    try {
+      if (await this.sync()) return "granted";
+      this.why = "no key";
+    } catch (e) {
+      // Kept so the screen can show why it failed (which step, and which push service the phone uses).
+      let host = "";
+      try {
+        const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+        if (sub) host = new URL(sub.endpoint).hostname;
+      } catch {}
+      this.why = String((e && e.message) || e) + (host ? " [" + host + "]" : "");
+    }
+    return "error";
   },
   // On logout this device stops getting the account's alerts.
   async detach() {
@@ -433,7 +446,20 @@ async function pushBox(where) {
     </div>`;
   box.querySelector("[data-on]").onclick = async (e) => {
     e.stopPropagation();
+    const btn = e.currentTarget;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = tr("Turning on…");
     const state = await Push.enable();
+    btn.disabled = false;
+    btn.textContent = label;
+    box.querySelectorAll(".push-fail").forEach((n) => n.remove());
+    if (state === "error") {
+      const p = document.createElement("p");
+      p.className = "muted push-fail";
+      p.textContent = tr("Could not turn on alerts. Please try again.") + (Push.why ? " (" + Push.why + ")" : "");
+      box.querySelector(".push-body").appendChild(p);
+    }
     if (state === "granted") {
       box.innerHTML = `<p class="ok">${tr("Alerts are on for this device.")}</p>`;
       if (!small) setTimeout(() => box.remove(), 4000);
