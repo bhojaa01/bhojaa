@@ -117,11 +117,12 @@
       }
     })();
   </script>
-  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
   <script>
     const API = location.hostname === "localhost" || location.hostname === "127.0.0.1"
       ? "http://localhost:4000"
       : "https://bhojaa-production.up.railway.app";
+    // Same address as the other pages use, so the service worker is not swapped on every visit here.
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js?api=" + encodeURIComponent(API)).catch(() => {});
     const geo = fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en")
       .then((r) => r.json())
       .catch(() => null);
