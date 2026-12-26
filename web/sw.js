@@ -13,6 +13,8 @@ self.addEventListener("push", (e) => {
   e.waitUntil(self.registration.showNotification(d.title || "Bhojaa", {
     body: d.body || "",
     icon: "/icons/icon-192.png",
+    // The small white shape in the phone's status bar. Without it Android shows a blank square.
+    badge: "/icons/badge-96.png",
     tag: d.tag || undefined,
     silent: !!d.silent,
     data: { url: d.url || "/", b: d.b || "" }
